@@ -88,6 +88,17 @@ const GRADE_INFO: Record<GradeCategory, { label: string; fr: string; tip: string
   },
 };
 
+/**
+ * Mobile : quand le clavier virtuel s'ouvre, remonte le bloc de recherche en haut de l'écran
+ * pour que le texte saisi ET le bouton d'action restent visibles au-dessus du clavier.
+ * Le délai laisse au clavier le temps de s'ouvrir (le viewport visible change pendant l'animation).
+ */
+function scrollSearchIntoView(e: React.FocusEvent<HTMLElement>) {
+  if (typeof window === 'undefined' || window.innerWidth > 720) return;
+  const box = e.currentTarget.closest<HTMLElement>('.searchbox') ?? e.currentTarget;
+  window.setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+}
+
 export default function TakhrijApp() {
   const [tab, setTab] = useState<'verif' | 'lib' | 'hist'>('verif');
   const [dark, setDark] = useState(false);
@@ -317,7 +328,6 @@ export default function TakhrijApp() {
     <div
       className={`app ${dark ? 'dark' : ''}`}
       style={{
-        minHeight: '100vh',
         background: 'var(--bg)',
         color: 'var(--text)',
         fontSize: '15px',
@@ -325,7 +335,8 @@ export default function TakhrijApp() {
         position: 'relative',
       }}
     >
-      <nav style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--bg)', borderBottom: '1px solid var(--border)' }}>
+      {/* sticky uniquement sur desktop (cf. .topnav dans globals.css) : sur iOS, un header sticky multi-lignes vibre au scroll */}
+      <nav className="topnav" style={{ zIndex: 20, background: 'var(--bg)', borderBottom: '1px solid var(--border)' }}>
         <div
           className="navin"
           style={{
@@ -447,7 +458,7 @@ export default function TakhrijApp() {
             </p>
           </header>
 
-          <section className="card" style={{ padding: '8px', display: 'flex', flexDirection: 'column', gap: 0 }}>
+          <section className="card searchbox" style={{ padding: '8px', display: 'flex', flexDirection: 'column', gap: 0 }}>
             <label htmlFor="smartpaste" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
               Références ou texte à vérifier
             </label>
@@ -457,6 +468,7 @@ export default function TakhrijApp() {
               rows={4}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onFocus={scrollSearchIntoView}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                   e.preventDefault();
@@ -873,7 +885,7 @@ export default function TakhrijApp() {
             </aside>
 
             <section style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="card searchbox" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ position: 'relative' }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ position: 'absolute', left: '14px', top: '13px', color: 'var(--faint)' }}>
                     <path
@@ -888,6 +900,7 @@ export default function TakhrijApp() {
                     type="search"
                     value={libQuery}
                     onChange={(e) => setLibQuery(e.target.value)}
+                    onFocus={scrollSearchIntoView}
                     placeholder="Filtrer dans ce chapitre (mot-clé ou numéro)…"
                     style={{ height: '44px', padding: '0 14px 0 42px', fontSize: '15px' }}
                   />
