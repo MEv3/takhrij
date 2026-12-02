@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@getpapillon/papicons": "^0.2.3",
+    "nano": "^11.0.8",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

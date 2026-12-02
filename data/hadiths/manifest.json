@@ -1,0 +1,57 @@
+{
+  "bukhari": {
+    "title": "Sahih al Bukhari",
+    "files": {
+      "ara": "ara-bukhari.json",
+      "fra": "fra-bukhari.json",
+      "eng": "eng-bukhari.json"
+    }
+  },
+  "muslim": {
+    "title": "Sahih Muslim",
+    "files": {
+      "ara": "ara-muslim.json",
+      "fra": "fra-muslim.json",
+      "eng": "eng-muslim.json"
+    }
+  },
+  "abudawud": {
+    "title": "Sunan Abu Dawud",
+    "files": {
+      "ara": "ara-abudawud.json",
+      "fra": "fra-abudawud.json",
+      "eng": "eng-abudawud.json"
+    }
+  },
+  "tirmidhi": {
+    "title": "Jami At Tirmidhi",
+    "files": {
+      "ara": "ara-tirmidhi.json",
+      "eng": "eng-tirmidhi.json"
+    }
+  },
+  "nasai": {
+    "title": "Sunan an Nasai",
+    "files": {
+      "ara": "ara-nasai.json",
+      "fra": "fra-nasai.json",
+      "eng": "eng-nasai.json"
+    }
+  },
+  "ibnmajah": {
+    "title": "Sunan Ibn Majah",
+    "files": {
+      "ara": "ara-ibnmajah.json",
+      "fra": "fra-ibnmajah.json",
+      "eng": "eng-ibnmajah.json"
+    }
+  },
+  "nawawi": {
+    "title": "Forty Hadith of an-Nawawi",
+    "files": {
+      "ara": "ara-nawawi.json",
+      "fra": "fra-nawawi.json",
+      "eng": "eng-nawawi.json"
+    }
+  }
+}
