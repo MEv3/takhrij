@@ -450,7 +450,7 @@ export default function TakhrijApp() {
             <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
               Vérification multi-sources
             </p>
-            <h1 className="h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.2, fontWeight: 600, letterSpacing: '-0.025em' }}>
+            <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.02em' }}>
               Collez une référence, ou tout un texte.{' '}<br />Takhrij retrouve chaque source.
             </h1>
             <p style={{ margin: 0, fontSize: '16px', color: 'var(--muted)', maxWidth: '640px' }}>
@@ -478,7 +478,7 @@ export default function TakhrijApp() {
               placeholder="Ex. : « Le Prophète ﷺ faisait le witr à différents moments de la nuit (Sunan at-Tirmidhi n° 471…) »"
               style={{ border: 0, boxShadow: 'none', resize: 'vertical', padding: '16px 16px 8px', fontSize: '17px', lineHeight: 1.6, minHeight: '112px' }}
             />
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', padding: '8px 8px 8px 16px', borderTop: '1px solid var(--border)' }}>
+            <div className="searchbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', padding: '8px 8px 8px 16px', borderTop: '1px solid var(--border)' }}>
               <span className="hint" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--faint)' }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12.647 16.859c-1.087 2.185-1.63 3.278-2.412 3.543a2 2 0 0 1-1.284 0c-.782-.265-1.325-1.358-2.412-3.543-1.156-.202-1.735-.302-1.876-.35-1.888-.626-1.801-3.326.123-3.831.144-.038.68-.097 1.753-.213 1.064-2.252 1.596-3.378 2.365-3.66a2 2 0 0 1 1.378 0c.77.282 1.301 1.408 2.365 3.66 1.176.114 1.765.172 1.91.208 1.958.49 2.038 3.246.11 3.849-.142.044-.768.142-2.02.337M14.294 9.114l-.25-.14c-.944-.531-1.416-.796-1.549-1.114a1 1 0 0 1 .081-.925c.186-.29.697-.47 1.718-.827.768-1.43 1.152-2.146 1.682-2.343a1.5 1.5 0 0 1 1.047 0c.53.197.915.912 1.683 2.343 1.021.358 1.532.537 1.718.827a1 1 0 0 1 .08.925c-.132.318-.604.583-1.547 1.113l-.251.141c-.79 1.39-1.184 2.085-1.726 2.269a1.5 1.5 0 0 1-.96 0c-.542-.183-.937-.879-1.726-2.269" />
