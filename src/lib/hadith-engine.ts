@@ -8,7 +8,8 @@ export interface HadithGrade {
 
 export interface RawHadith {
   hadithnumber: number;
-  arabicnumber?: number;
+  /** Numérotation arabe (Fuad ‘Abd al-Baqi) — parfois une chaîne décimale, ex. "338.01". */
+  arabicnumber?: number | string;
   text: string;
   grades?: HadithGrade[];
   reference?: {
@@ -37,7 +38,9 @@ export interface VerifiedResult {
   found: boolean;
   matchedBy?: 'hadithnumber' | 'arabicnumber';
   hadithNumber?: number;
-  arabicNumber?: number;
+  arabicNumber?: number | string;
+  /** Nombre de hadiths distincts trouvés pour cette même référence (toutes numérotations confondues). */
+  matchCount?: number;
   chapterNumber?: number;
   hadithInChapter?: number;
   chapterTitle?: string;
@@ -55,8 +58,8 @@ const BOOK_ALIASES: Record<string, string[]> = {
   bukhari: ['sahih al-bukhari', 'sahih bukhari', 'al-bukhari', 'bukhari', 'boukhari', 'sahih boukhari'],
   muslim: ['sahih muslim', 'muslim', 'mouslim', 'sahih mouslim'],
   abudawud: ['sunan abi dawud', 'sunan abu dawud', 'abi dawud', 'abu dawud', 'abu dawood', 'abou daoud'],
-  tirmidhi: ["jami' at-tirmidhi", 'jamiâ€˜ at-tirmidhi', 'sunan at-tirmidhi', 'sunan tirmidhi', 'at-tirmidhi', 'tirmidhi', 'tirmizi'],
-  nasai: ["sunan an-nasa'i", 'sunan an-nasaâ€™i', 'sunan nasai', "an-nasa'i", 'an-nasaâ€™i', 'nasai'],
+  tirmidhi: ["jami' at-tirmidhi", 'jami‘ at-tirmidhi', 'sunan at-tirmidhi', 'sunan tirmidhi', 'at-tirmidhi', 'tirmidhi', 'tirmizi'],
+  nasai: ["sunan an-nasa'i", 'sunan an-nasa’i', 'sunan nasai', "an-nasa'i", 'an-nasa’i', 'nasai'],
   ibnmajah: ['sunan ibn majah', 'ibn majah', 'ibn maja'],
   nawawi: ['40 hadiths nawawi', '40 hadiths an-nawawi', '40 nawawi', 'arbaoun nawawi', 'nawawi'],
 };
@@ -68,47 +71,47 @@ export const BOOKS_META: Record<
   bukhari: {
     name: 'Sahih al-Bukhari',
     short: 'Bukhari',
-    ar: 'ØµØ­ÙŠØ­ Ø§Ù„Ø¨Ø®Ø§Ø±ÙŠ',
+    ar: 'صحيح البخاري',
     author: 'Imam al-Bukhari (m. 256 H)',
     tag: 'Kutub as-Sitta',
-    editions: ['Fuad â€˜Abd al-Baqi', 'Darussalam'],
+    editions: ['Fuad ‘Abd al-Baqi', 'Darussalam'],
   },
   muslim: {
     name: 'Sahih Muslim',
     short: 'Muslim',
-    ar: 'ØµØ­ÙŠØ­ Ù…Ø³Ù„Ù…',
+    ar: 'صحيح مسلم',
     author: 'Imam Muslim (m. 261 H)',
     tag: 'Kutub as-Sitta',
-    editions: ['Fuad â€˜Abd al-Baqi', 'Darussalam'],
+    editions: ['Fuad ‘Abd al-Baqi', 'Darussalam'],
   },
   abudawud: {
     name: 'Sunan Abi Dawud',
     short: 'Abi Dawud',
-    ar: 'Ø³Ù†Ù† Ø£Ø¨ÙŠ Ø¯Ø§ÙˆØ¯',
+    ar: 'سنن أبي داود',
     author: 'Abu Dawud as-Sijistani (m. 275 H)',
     tag: 'Kutub as-Sitta',
     editions: ['Darussalam', 'Al-Albani'],
   },
   tirmidhi: {
-    name: 'Jamiâ€˜ at-Tirmidhi',
+    name: 'Jami‘ at-Tirmidhi',
     short: 'Tirmidhi',
-    ar: 'Ø¬Ø§Ù…Ø¹ Ø§Ù„ØªØ±Ù…Ø°ÙŠ',
+    ar: 'جامع الترمذي',
     author: 'Imam at-Tirmidhi (m. 279 H)',
     tag: 'Kutub as-Sitta',
     editions: ['Darussalam', 'Al-Albani'],
   },
   nasai: {
-    name: 'Sunan an-Nasaâ€™i',
-    short: 'Nasaâ€™i',
-    ar: 'Ø³Ù†Ù† Ø§Ù„Ù†Ø³Ø§Ø¦ÙŠ',
-    author: 'Imam an-Nasaâ€™i (m. 303 H)',
+    name: 'Sunan an-Nasa’i',
+    short: 'Nasa’i',
+    ar: 'سنن النسائي',
+    author: 'Imam an-Nasa’i (m. 303 H)',
     tag: 'Kutub as-Sitta',
     editions: ['Darussalam', 'Al-Albani'],
   },
   ibnmajah: {
     name: 'Sunan Ibn Majah',
     short: 'Ibn Majah',
-    ar: 'Ø³Ù†Ù† Ø§Ø¨Ù† Ù…Ø§Ø¬Ù‡',
+    ar: 'سنن ابن ماجه',
     author: 'Ibn Majah al-Qazwini (m. 273 H)',
     tag: 'Kutub as-Sitta',
     editions: ['Darussalam', 'Al-Albani'],
@@ -116,10 +119,10 @@ export const BOOKS_META: Record<
   nawawi: {
     name: '40 Hadiths an-Nawawi',
     short: 'Nawawi',
-    ar: 'Ø§Ù„Ø£Ø±Ø¨Ø¹ÙˆÙ† Ø§Ù„Ù†ÙˆÙˆÙŠØ©',
+    ar: 'الأربعون النووية',
     author: 'Imam an-Nawawi (m. 676 H)',
     tag: 'Classique',
-    editions: ['Texte de lâ€™auteur'],
+    editions: ['Texte de l’auteur'],
   },
 };
 
@@ -159,6 +162,19 @@ export function loadBook(bookKey: string): LoadedBook {
 
   booksCache[bookKey] = loaded;
   return loaded;
+}
+
+function toNumber(value: number | string | undefined): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = typeof value === 'number' ? value : parseFloat(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Clé de dédoublonnage d'un résultat trouvé (même recueil + même hadith). */
+export function resultKey(r: VerifiedResult): string {
+  return r.found && r.hadithNumber !== undefined
+    ? `${r.bookKey}#${r.hadithNumber}`
+    : `${r.bookKey}?${r.requestedNumber}`;
 }
 
 function classifyGrade(grades: HadithGrade[], bookKey: string): { category: GradeCategory; judge: string } {
@@ -303,19 +319,30 @@ export function verifyReferenceAllEditions(
   const byIntl = baseCollection.hadiths.find((h) => h.hadithnumber === targetNumber)
     || baseCollection.hadiths.find((h) => Math.floor(h.hadithnumber) === targetNumber);
 
-  const byArabic = baseCollection.hadiths.find(
-    (h) => h.arabicnumber !== undefined && Math.floor(h.arabicnumber) === targetNumber
-  );
-
-  const results: VerifiedResult[] = [];
+  // Une même référence peut viser plusieurs hadiths : l'index international (hadithnumber)
+  // et la numérotation arabe (arabicnumber, ex. 338.01, 338.02…). On garde toutes les
+  // correspondances distinctes, sans doublon (clé : hadithnumber).
+  const seen = new Set<number>();
+  const matches: Array<{ entry: RawHadith; by: 'hadithnumber' | 'arabicnumber' }> = [];
   if (byIntl) {
-    results.push(buildVerifiedResult(bookKey, targetNumber, byIntl, 'hadithnumber', rawQuery));
+    seen.add(byIntl.hadithnumber);
+    matches.push({ entry: byIntl, by: 'hadithnumber' });
   }
-  if (byArabic && (!byIntl || byArabic.hadithnumber !== byIntl.hadithnumber)) {
-    results.push(buildVerifiedResult(bookKey, targetNumber, byArabic, 'arabicnumber', rawQuery));
+  for (const h of baseCollection.hadiths) {
+    if (seen.has(h.hadithnumber)) continue;
+    const arabic = toNumber(h.arabicnumber);
+    if (arabic !== null && Math.floor(arabic) === targetNumber) {
+      seen.add(h.hadithnumber);
+      matches.push({ entry: h, by: 'arabicnumber' });
+    }
   }
 
-  if (results.length > 0) return results;
+  if (matches.length > 0) {
+    return matches.map(({ entry, by }) => ({
+      ...buildVerifiedResult(bookKey, targetNumber, entry, by, rawQuery),
+      matchCount: matches.length,
+    }));
+  }
 
   const nearby = baseCollection.hadiths
     .map((h) => h.hadithnumber)
@@ -371,7 +398,7 @@ export function getLibraryOverview() {
       }));
 
     if (chapters.length === 0) {
-      chapters = [{ id: 0, name: 'Tous les hadiths du recueil', ar: 'Ø¬Ù…ÙŠØ¹ Ø§Ù„Ø£Ø­Ø§Ø¯ÙŠØ«' }];
+      chapters = [{ id: 0, name: 'Tous les hadiths du recueil', ar: 'جميع الأحاديث' }];
     }
 
     return {

@@ -15,6 +15,29 @@ interface LibraryBookInfo {
   chapters: Array<{ id: number; name: string; ar: string }>;
 }
 
+interface AmbiguousRef {
+  bookKey: string;
+  bookShort: string;
+  requestedNumber: number;
+  count: number;
+  hadithNumbers: number[];
+}
+
+/** Libellé explicite de la numérotation qui a permis de retrouver le hadith. */
+function numberingBadge(r: VerifiedResult, mode: 'references' | 'keywords' | null): string {
+  const arabic = r.arabicNumber !== undefined && r.arabicNumber !== null && r.arabicNumber !== '' ? String(r.arabicNumber) : null;
+  const arabicDiffers = arabic !== null && Number(arabic) !== r.hadithNumber;
+  if (mode === 'keywords') {
+    return `Index international n° ${r.hadithNumber}${arabicDiffers ? ` · Numérotation arabe n° ${arabic}` : ''}`;
+  }
+  if (r.matchedBy === 'arabicnumber') {
+    return `Trouvé via numérotation arabe (Fuad ‘Abd al-Baqi${arabic ? ` n° ${arabic}` : ''}) · Index international n° ${r.hadithNumber}`;
+  }
+  return `Trouvé via numérotation internationale (Darussalam / Sunnah.com)${
+    arabicDiffers ? ` · Numérotation arabe n° ${arabic}` : arabic ? ' · identique en numérotation arabe' : ''
+  }`;
+}
+
 interface HistoryEntry {
   id: number;
   date: string;
@@ -69,11 +92,12 @@ export default function TakhrijApp() {
   const [tab, setTab] = useState<'verif' | 'lib' | 'hist'>('verif');
   const [dark, setDark] = useState(false);
 
-  const [query, setQuery] = useState(EXAMPLES[0].q);
+  const [query, setQuery] = useState('');
   const [ranQuery, setRanQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<VerifiedResult[]>([]);
   const [searchMode, setSearchMode] = useState<'references' | 'keywords' | null>(null);
+  const [ambiguous, setAmbiguous] = useState<AmbiguousRef[]>([]);
 
   const [books, setBooks] = useState<LibraryBookInfo[]>([]);
   const [libCol, setLibCol] = useState<string | null>(null);
@@ -123,9 +147,6 @@ export default function TakhrijApp() {
         if (d.books) setBooks(d.books);
       })
       .catch(() => {});
-
-    runVerify(EXAMPLES[0].q, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function runVerify(qInput?: string, saveToHistory = true) {
@@ -174,6 +195,7 @@ export default function TakhrijApp() {
 
       setResults(list);
       setSearchMode(data.mode || 'references');
+      setAmbiguous(Array.isArray(data.ambiguous) ? data.ambiguous : []);
 
       if (saveToHistory) {
         const foundCount = list.filter((r) => r.found && r.gradeCategory !== 'mawdu').length;
@@ -280,6 +302,14 @@ export default function TakhrijApp() {
     }
     return true;
   });
+
+  useEffect(() => {
+    if (tab !== 'lib' || libChap === null) return;
+    const el = document.querySelector<HTMLElement>('.chaps .chap.on');
+    const bar = el?.parentElement;
+    if (!el || !bar || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({ left: el.offsetLeft - bar.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+  }, [tab, libCol, libChap, books]);
 
   const okHistoryCount = history.filter((h) => h.total > 0 && h.found === h.total).length;
 
@@ -410,7 +440,7 @@ export default function TakhrijApp() {
               Vérification multi-sources
             </p>
             <h1 className="h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.2, fontWeight: 600, letterSpacing: '-0.025em' }}>
-              Collez une référence, ou tout un texte.<br />Takhrij retrouve chaque source.
+              Collez une référence, ou tout un texte.{' '}<br />Takhrij retrouve chaque source.
             </h1>
             <p style={{ margin: 0, fontSize: '16px', color: 'var(--muted)', maxWidth: '640px' }}>
               Hadiths cités par une IA, un article ou un message : chaque référence est extraite, retrouvée dans le recueil et accompagnée de son jugement d’authenticité.
@@ -451,6 +481,7 @@ export default function TakhrijApp() {
                     setRanQuery('');
                     setResults([]);
                     setSearchMode(null);
+                    setAmbiguous([]);
                   }}
                 >
                   Effacer
@@ -509,11 +540,53 @@ export default function TakhrijApp() {
                 const detCls = r.found ? (r.gradeCategory === 'mawdu' ? 'fake' : 'ok') : 'bad';
                 return (
                   <span key={i} className={`det ${detCls}`}>
-                    {r.isFabricatedPhrase ? r.bookShort : `${r.bookShort} #${r.requestedNumber}`}
+                    {r.isFabricatedPhrase
+                      ? r.bookShort
+                      : `${r.bookShort} #${r.requestedNumber}${
+                          r.found && r.hadithNumber !== undefined && r.hadithNumber !== r.requestedNumber ? ` → n° ${r.hadithNumber}` : ''
+                        }`}
                   </span>
                 );
               })}
-              <span style={{ marginLeft: 'auto', fontSize: '13px', color: 'var(--muted)' }}>{summaryLabel}</span>
+              <span className="sumlbl" style={{ marginLeft: 'auto', fontSize: '13px', color: 'var(--muted)' }}>{summaryLabel}</span>
+              {ambiguous.length > 0 && (
+                <p
+                  role="note"
+                  style={{
+                    flexBasis: '100%',
+                    margin: '4px 0 0',
+                    display: 'flex',
+                    gap: '8px',
+                    alignItems: 'flex-start',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: 'var(--hasan-bg)',
+                    color: 'var(--hasan)',
+                    fontSize: '13px',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flex: 'none', marginTop: '2px' }}>
+                    <path
+                      fillRule="evenodd"
+                      d="M12 3c1.483 0 2.748.073 3.805.179 2.723.274 4.743 2.293 5.017 5.015C20.928 9.251 21 10.517 21 12s-.072 2.748-.178 3.805c-.274 2.723-2.294 4.743-5.017 5.016a38 38 0 0 1-3.805.18c-1.483 0-2.749-.073-3.805-.18-2.723-.274-4.742-2.293-5.016-5.016A38 38 0 0 1 3 12c0-1.483.073-2.749.179-3.806.274-2.722 2.293-4.741 5.016-5.015A38 38 0 0 1 12 3m0 8a1 1 0 0 0-1 1v5a1 1 0 1 0 2 0v-5a1 1 0 0 0-1-1m0-4a1 1 0 1 0 0 2 1 1 0 0 0 0-2"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <span>
+                    {ambiguous.map((a, i) => (
+                      <span key={`${a.bookKey}-${a.requestedNumber}`}>
+                        {i > 0 && ' '}
+                        <strong>
+                          {a.bookShort} n° {a.requestedNumber}
+                        </strong>{' '}
+                        renvoie {a.count} hadiths différents selon l’édition (n° {a.hadithNumbers.join(', ')} en index international).
+                      </span>
+                    ))}{' '}
+                    L’index international (Darussalam / Sunnah.com) et la numérotation arabe (Fuad ‘Abd al-Baqi) ne coïncident pas : vérifiez l’édition citée.
+                  </span>
+                </p>
+              )}
             </section>
           )}
 
@@ -581,10 +654,8 @@ export default function TakhrijApp() {
               }
 
               const gInfo = GRADE_INFO[r.gradeCategory];
-              const edBadgeText =
-                r.arabicNumber && r.arabicNumber !== r.hadithNumber
-                  ? `Internationale : ${r.hadithNumber} | Arabe : ${r.arabicNumber}`
-                  : `Index officiel : ${r.hadithNumber}`;
+              const edBadgeText = numberingBadge(r, searchMode);
+              const viaArabic = r.matchedBy === 'arabicnumber' && searchMode !== 'keywords';
 
               return (
                 <article key={idx} className="card pad" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -597,9 +668,6 @@ export default function TakhrijApp() {
                         <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--gold)' }}>
                           n° {r.hadithNumber ?? r.requestedNumber}
                         </span>
-                        <span className="ar" lang="ar" dir="rtl" style={{ fontSize: '19px', color: 'var(--faint)' }}>
-                          {r.bookArabic}
-                        </span>
                       </div>
 
                       {r.chapterTitle && (
@@ -610,18 +678,21 @@ export default function TakhrijApp() {
 
                       {!r.isFabricatedPhrase && (
                         <span
+                          className="numbadge"
                           style={{
                             alignSelf: 'flex-start',
+                            maxWidth: '100%',
                             marginTop: '4px',
                             fontSize: '12px',
                             fontWeight: 500,
                             padding: '4px 10px',
                             borderRadius: '6px',
-                            border: '1px dashed var(--border)',
-                            color: 'var(--muted)',
+                            border: viaArabic ? '1px solid var(--gold)' : '1px dashed var(--border)',
+                            color: viaArabic ? 'var(--gold)' : 'var(--muted)',
                           }}
                         >
-                          Numérotation {edBadgeText}
+                          {edBadgeText}
+                          {(r.matchCount ?? 1) > 1 && searchMode !== 'keywords' && ` · ${r.matchCount} correspondances pour n° ${r.requestedNumber}`}
                         </span>
                       )}
                     </div>
@@ -651,7 +722,7 @@ export default function TakhrijApp() {
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--border)', paddingTop: '18px' }}>
                     {r.frenchText ? (
-                      <p className="serif" style={{ margin: 0, fontSize: '19px', lineHeight: 1.7 }}>
+                      <p className="serif frtxt" style={{ margin: 0, fontSize: '19px', lineHeight: 1.7 }}>
                         {r.frenchText}
                       </p>
                     ) : r.englishText ? (
@@ -659,7 +730,7 @@ export default function TakhrijApp() {
                         <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 600 }}>
                           Traduction française non disponible pour ce recueil · Texte anglais officiel :
                         </span>
-                        <p className="serif" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
+                        <p className="serif frtxt" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
                           {r.englishText}
                         </p>
                       </>
@@ -888,11 +959,11 @@ export default function TakhrijApp() {
                         </p>
                       )}
 
-                      <p className="serif" style={{ margin: 0, fontSize: '17px', lineHeight: 1.7, borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
+                      <p className="serif frtxt" style={{ margin: 0, fontSize: '17px', lineHeight: 1.7, borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
                         {h.frenchText || h.englishText}
                       </p>
 
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <div className="acts" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button className="btn" onClick={() => handleCopy(h)}>
                           Copier
                         </button>
@@ -965,7 +1036,7 @@ export default function TakhrijApp() {
                         {h.query}
                       </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                    <div className="histacts" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                       <span className={`st ${stCls}`}>{stLabel}</span>
                       <button className="btn" onClick={() => runVerify(h.query, false)}>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1005,11 +1076,11 @@ export default function TakhrijApp() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                 <span style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
                   Comparer les éditions
                 </span>
-                <span className="serif" style={{ fontSize: '24px', fontWeight: 600 }}>
+                <span className="serif cmptitle" style={{ fontSize: '24px', fontWeight: 600 }}>
                   {cmpItem.bookTitle} · n° {cmpItem.hadithNumber}
                 </span>
                 {cmpItem.chapterTitle && <span style={{ fontSize: '14px', color: 'var(--muted)' }}>{cmpItem.chapterTitle}</span>}
@@ -1031,7 +1102,7 @@ export default function TakhrijApp() {
                 {
                   ed: 'Numérotation arabe (Fuad ‘Abd al-Baqi)',
                   num: String(cmpItem.arabicNumber ?? cmpItem.hadithNumber ?? '—'),
-                  same: !cmpItem.arabicNumber || cmpItem.arabicNumber === cmpItem.hadithNumber,
+                  same: cmpItem.arabicNumber === undefined || Number(cmpItem.arabicNumber) === cmpItem.hadithNumber,
                 },
                 {
                   ed: 'Référence interne (Livre / Hadith)',
@@ -1041,8 +1112,10 @@ export default function TakhrijApp() {
               ].map((row, idx) => (
                 <div
                   key={idx}
+                  className="cmprow"
                   style={{
                     display: 'flex',
+                    flexWrap: 'wrap',
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     gap: '12px',
