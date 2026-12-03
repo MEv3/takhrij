@@ -316,3 +316,77 @@ body {
     scroll-padding-inline: var(--gutter);
   }
 }
+
+/* ───────── Mobile : menu hamburger et textes essentiels ───────── */
+.m-only { display: none !important; }
+.burger, .menu-sheet, .menu-backdrop { display: none; }
+
+@media (max-width: 720px) {
+  .d-only { display: none !important; }
+  .m-only { display: revert !important; }
+
+  /* En-tête : logo + hamburger sur une ligne */
+  .topnav { position: relative; }
+  .navin { flex-wrap: nowrap !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+  .tabs, .themebtn { display: none !important; }
+  .burger { display: inline-flex; flex: none; order: 3; margin-left: auto; }
+
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: var(--overlay);
+    cursor: default;
+  }
+  .menu-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: var(--gutter, 20px);
+    right: var(--gutter, 20px);
+    z-index: 30;
+    padding: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.35);
+    animation: menu-in 0.16s ease-out;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px !important;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 500;
+    text-align: left;
+    color: var(--text);
+  }
+  .menu-item:active { background: var(--subtle); }
+  .menu-item.on { background: var(--brand-soft); color: var(--brand-text); }
+  .menu-count { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--border); color: var(--text); }
+  .menu-sep { height: 1px; margin: 4px 8px; background: var(--border); }
+
+  /* Titre et accroche courts */
+  .h1 { font-size: 26px !important; }
+  .lede-m { font-size: 15px; }
+
+  /* Exemples : une ligne défilante de puces compactes */
+  .examples { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter, 20px)); padding: 0 var(--gutter, 20px) 2px; scroll-padding-inline: var(--gutter, 20px); }
+  .examples::-webkit-scrollbar { display: none; }
+  .examples .chip { flex: 0 0 auto; max-width: none; min-height: 44px; padding: 0 14px; justify-content: center; }
+  .examples .chip span { white-space: nowrap; font-size: 14px !important; }
+
+  /* Actions des cartes : 3 boutons courts sur une ligne */
+  .acts { flex-wrap: nowrap !important; }
+  .acts .btn { flex: 1 1 0 !important; justify-content: center; padding: 0 8px; }
+}
+
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+

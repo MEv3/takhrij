@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { VerifiedResult, GradeCategory } from '../lib/hadith-engine';
 
 interface LibraryBookInfo {
@@ -37,6 +37,38 @@ function numberingBadge(r: VerifiedResult, mode: 'references' | 'keywords' | nul
     arabicDiffers ? ` · Numérotation arabe n° ${arabic}` : arabic ? ' · identique en numérotation arabe' : ''
   }`;
 }
+
+/** Version courte du badge de numérotation, pour mobile. */
+function numberingBadgeShort(r: VerifiedResult, mode: 'references' | 'keywords' | null): string {
+  const arabic = r.arabicNumber !== undefined && r.arabicNumber !== null && r.arabicNumber !== '' ? String(r.arabicNumber) : null;
+  if (mode !== 'keywords' && r.matchedBy === 'arabicnumber') {
+    return `Num. arabe${arabic ? ` ${arabic}` : ''} · intl ${r.hadithNumber}`;
+  }
+  return 'Num. internationale';
+}
+
+const MOBILE_QUERY = '(max-width: 720px)';
+
+/** true sur mobile (≤ 720 px) ; false au rendu serveur. */
+function useIsMobile(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia(MOBILE_QUERY);
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+}
+
+const NAV_ICONS = {
+  verif: 'M18.953 3.992a2.05 2.05 0 0 1 1.496.447c.428.342.705.834.764 1.36a1.9 1.9 0 0 1-.451 1.45l-.5.585-8.991 10.519-.5.585c-.251.292-.614.474-1.003.511a1.5 1.5 0 0 1-.745-.118 1.4 1.4 0 0 1-.484-.27l-.258-.222-4.637-4.002-.258-.223a1.79 1.79 0 0 1-.639-1.362c0-.53.236-1.063.639-1.466s.936-.638 1.466-.637c.53-.001 1.015.234 1.362.637l.223.258 3.077 3.566 7.664-10.244.46-.615a1.9 1.9 0 0 1 1.315-.759',
+  lib: 'M12.935 9.076c3.192-.1 4.79-.15 5.381.368.066.057.089.08.148.144.536.576.536 1.92.536 4.605 0 2.641 0 3.962-.774 4.819a3 3 0 0 1-.214.214c-.857.774-2.178.774-4.819.774h-2.386c-2.641 0-3.962 0-4.819-.774a3 3 0 0 1-.214-.214C5 18.155 5 16.834 5 14.193c0-2.686 0-4.03.536-4.605.06-.064.082-.087.148-.144.592-.517 2.189-.468 5.381-.368a30 30 0 0 0 1.87 0M12 12c-.713 0-1.275.017-1.695.037C9.668 12.068 9 12.363 9 13s.668.932 1.305.963c.42.02.982.037 1.695.037s1.275-.017 1.695-.037C14.332 13.932 15 13.637 15 13s-.668-.932-1.305-.963A35 35 0 0 0 12 12m6.65-8c.745 0 1.35.605 1.35 1.35 0 .663-.48 1.224-1.138 1.297C17.547 6.795 15.151 7 12 7c-3.15 0-5.546-.205-6.862-.353A1.29 1.29 0 0 1 4 5.351C4 4.605 4.605 4 5.35 4z',
+  hist: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18m0 3a1 1 0 0 0-1 1v3.93c0 .334-.167.647-.445.832l-2.11 1.406a1 1 0 0 0 1.11 1.665l2.11-1.407A3 3 0 0 0 13 10.93V7a1 1 0 0 0-1-1',
+  moon: 'M11 3.857c.79 0 1 1.185.464 1.764a5.5 5.5 0 0 0 7.77 7.772c.58-.536 1.766-.325 1.766.464.003 4.97-4.03 8-9 8a9 9 0 0 1-9-9c0-4.97 3.03-9 8-9',
+  sun: 'M12 6.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11M12 1a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V2a1 1 0 0 1 1-1m0 19a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1M1 12a1 1 0 0 1 1-1h1a1 1 0 1 1 0 2H2a1 1 0 0 1-1-1m19 0a1 1 0 0 1 1-1h1a1 1 0 1 1 0 2h-1a1 1 0 0 1-1-1',
+};
 
 interface HistoryEntry {
   id: number;
@@ -124,6 +156,24 @@ export default function TakhrijApp() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isMobile = useIsMobile();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  function goTab(next: 'verif' | 'lib' | 'hist') {
+    if (next === 'lib') setLibCol(null);
+    setTab(next);
+    setMenuOpen(false);
+    window.scrollTo({ top: 0 });
+  }
 
   function showToast(msg: string) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -428,10 +478,58 @@ export default function TakhrijApp() {
               </svg>
             )}
           </button>
+
+          <button
+            className="iconbtn burger"
+            aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
         </div>
+
+        {menuOpen && (
+          <>
+            <button className="menu-backdrop" aria-label="Fermer le menu" tabIndex={-1} onClick={() => setMenuOpen(false)} />
+            <div id="mobile-menu" className="menu-sheet" role="menu" aria-label="Navigation">
+              {(
+                [
+                  ['verif', 'Vérifier', NAV_ICONS.verif],
+                  ['lib', 'Bibliothèque', NAV_ICONS.lib],
+                  ['hist', 'Historique', NAV_ICONS.hist],
+                ] as const
+              ).map(([id, label, icon]) => (
+                <button
+                  key={id}
+                  role="menuitem"
+                  className={`menu-item ${tab === id ? 'on' : ''}`}
+                  aria-current={tab === id ? 'page' : undefined}
+                  onClick={() => goTab(id)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" clipRule="evenodd" d={icon} />
+                  </svg>
+                  <span style={{ flex: 1 }}>{label}</span>
+                  {id === 'hist' && history.length > 0 && <span className="menu-count">{history.length}</span>}
+                </button>
+              ))}
+              <div className="menu-sep" />
+              <button role="menuitem" className="menu-item" onClick={() => { setDark(!dark); setMenuOpen(false); }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={dark ? NAV_ICONS.sun : NAV_ICONS.moon} />
+                </svg>
+                <span style={{ flex: 1 }}>{dark ? 'Mode clair' : 'Mode sombre'}</span>
+              </button>
+            </div>
+          </>
+        )}
       </nav>
 
-      <div className="pgx" style={{ maxWidth: '1200px', margin: '0 auto', padding: '10px 24px 0' }}>
+      <div className="pgx d-only" style={{ maxWidth: '1200px', margin: '0 auto', padding: '10px 24px 0' }}>
         <p style={{ margin: 0, fontSize: '12px', color: 'var(--faint)', display: 'flex', gap: '6px', alignItems: 'center' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path
@@ -447,14 +545,18 @@ export default function TakhrijApp() {
       {tab === 'verif' && (
         <main className="pg" style={{ maxWidth: '920px', margin: '0 auto', padding: '48px 24px 96px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
+            <p className="d-only" style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
               Vérification multi-sources
             </p>
             <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.02em' }}>
-              Collez une référence, ou tout un texte.{' '}<br />Takhrij retrouve chaque source.
+              <span className="d-only">Collez une référence, ou tout un texte.{' '}<br />Takhrij retrouve chaque source.</span>
+              <span className="m-only">Vérifiez un hadith</span>
             </h1>
-            <p style={{ margin: 0, fontSize: '16px', color: 'var(--muted)', maxWidth: '640px' }}>
+            <p className="d-only" style={{ margin: 0, fontSize: '16px', color: 'var(--muted)', maxWidth: '640px' }}>
               Hadiths cités par une IA, un article ou un message : chaque référence est extraite, retrouvée dans le recueil et accompagnée de son jugement d’authenticité.
+            </p>
+            <p className="m-only lede-m" style={{ margin: 0, color: 'var(--muted)' }}>
+              Collez une référence : source et authenticité en un clic.
             </p>
           </header>
 
@@ -475,7 +577,7 @@ export default function TakhrijApp() {
                   runVerify();
                 }
               }}
-              placeholder="Ex. : « Le Prophète ﷺ faisait le witr à différents moments de la nuit (Sunan at-Tirmidhi n° 471…) »"
+              placeholder={isMobile ? 'Ex. : Sahih Muslim 738' : 'Ex. : « Le Prophète ﷺ faisait le witr à différents moments de la nuit (Sunan at-Tirmidhi n° 471…) »'}
               style={{ border: 0, boxShadow: 'none', resize: 'vertical', padding: '16px 16px 8px', fontSize: '17px', lineHeight: 1.6, minHeight: '112px' }}
             />
             <div className="searchbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', padding: '8px 8px 8px 16px', borderTop: '1px solid var(--border)' }}>
@@ -506,15 +608,23 @@ export default function TakhrijApp() {
                       clipRule="evenodd"
                     />
                   </svg>
-                  {loading ? 'Vérification…' : 'Vérifier les sources'}
+                  {loading ? 'Vérification…' : (
+                    <>
+                      <span className="d-only">Vérifier les sources</span>
+                      <span className="m-only">Vérifier</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
           </section>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--faint)' }}>Essayer un exemple</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--faint)' }}>
+              <span className="d-only">Essayer un exemple</span>
+              <span className="m-only">Exemples</span>
+            </p>
+            <div className="examples" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
               {EXAMPLES.map((ex) => (
                 <button
                   key={ex.q}
@@ -522,7 +632,7 @@ export default function TakhrijApp() {
                   onClick={() => runVerify(ex.q)}
                 >
                   <span style={{ fontSize: '14px', fontWeight: 500 }}>{ex.label}</span>
-                  <span style={{ fontSize: '12px', color: 'var(--faint)' }}>{ex.sub}</span>
+                  <span className="d-only" style={{ fontSize: '12px', color: 'var(--faint)' }}>{ex.sub}</span>
                 </button>
               ))}
             </div>
@@ -547,11 +657,11 @@ export default function TakhrijApp() {
                   ? `${results.length} résultat${results.length > 1 ? 's' : ''} par mots-clés`
                   : `${results.length} source${results.length > 1 ? 's' : ''} détectée${results.length > 1 ? 's' : ''}`}
               </strong>
-              <span style={{ color: 'var(--faint)' }}>·</span>
+              <span className="d-only" style={{ color: 'var(--faint)' }}>·</span>
               {results.map((r, i) => {
                 const detCls = r.found ? (r.gradeCategory === 'mawdu' ? 'fake' : 'ok') : 'bad';
                 return (
-                  <span key={i} className={`det ${detCls}`}>
+                  <span key={i} className={`det d-only ${detCls}`}>
                     {r.isFabricatedPhrase
                       ? r.bookShort
                       : `${r.bookShort} #${r.requestedNumber}${
@@ -585,7 +695,10 @@ export default function TakhrijApp() {
                       clipRule="evenodd"
                     />
                   </svg>
-                  <span>
+                  <span className="m-only">
+                    {ambiguous.map((a) => `${a.bookShort} n° ${a.requestedNumber} : ${a.count} hadiths selon l’édition.`).join(' ')} Vérifiez l’édition citée.
+                  </span>
+                  <span className="d-only">
                     {ambiguous.map((a, i) => (
                       <span key={`${a.bookKey}-${a.requestedNumber}`}>
                         {i > 0 && ' '}
@@ -642,12 +755,15 @@ export default function TakhrijApp() {
                       <h2 className="serif" style={{ margin: 0, fontSize: '22px', fontWeight: 600 }}>
                         {r.bookTitle} · n° {r.requestedNumber} — introuvable
                       </h2>
-                      <p style={{ margin: 0, color: 'var(--muted)' }}>
+                      <p className="d-only" style={{ margin: 0, color: 'var(--muted)' }}>
                         Aucun hadith indexé sous ce numéro dans ce recueil. Il peut s’agir d’une hallucination d’IA ou d’une différence de numérotation selon l’édition.
+                      </p>
+                      <p className="m-only" style={{ margin: 0, color: 'var(--muted)' }}>
+                        Numéro absent : erreur de citation ou autre édition.
                       </p>
                       {r.nearbyNumbers && r.nearbyNumbers.length > 0 && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
-                          <span style={{ fontSize: '13px', color: 'var(--faint)' }}>Numéros proches :</span>
+                          <span style={{ fontSize: '13px', color: 'var(--faint)' }}>Proches :</span>
                           {r.nearbyNumbers.map((num) => (
                             <button
                               key={num}
@@ -703,8 +819,11 @@ export default function TakhrijApp() {
                             color: viaArabic ? 'var(--gold)' : 'var(--muted)',
                           }}
                         >
-                          {edBadgeText}
-                          {(r.matchCount ?? 1) > 1 && searchMode !== 'keywords' && ` · ${r.matchCount} correspondances pour n° ${r.requestedNumber}`}
+                          <span className="d-only">
+                            {edBadgeText}
+                            {(r.matchCount ?? 1) > 1 && searchMode !== 'keywords' && ` · ${r.matchCount} correspondances pour n° ${r.requestedNumber}`}
+                          </span>
+                          <span className="m-only">{numberingBadgeShort(r, searchMode)}</span>
                         </span>
                       )}
                     </div>
@@ -715,7 +834,7 @@ export default function TakhrijApp() {
                           <path d="M18.953 3.992a2.05 2.05 0 0 1 1.496.447c.428.342.705.834.764 1.36a1.9 1.9 0 0 1-.451 1.45l-.5.585-8.991 10.519-.5.585c-.251.292-.614.474-1.003.511a1.5 1.5 0 0 1-.745-.118 1.4 1.4 0 0 1-.484-.27l-.258-.222-4.637-4.002-.258-.223a1.79 1.79 0 0 1-.639-1.362c0-.53.236-1.063.639-1.466s.936-.638 1.466-.637c.53-.001 1.015.234 1.362.637l.223.258 3.077 3.566 7.664-10.244.46-.615a1.9 1.9 0 0 1 1.315-.759" />
                         </svg>
                         {gInfo.label} ({gInfo.fr}){' '}
-                        <span style={{ fontWeight: 500, opacity: 0.85 }}>— Jugement : {r.judgeName}</span>
+                        <span className="d-only" style={{ fontWeight: 500, opacity: 0.85 }}>— Jugement : {r.judgeName}</span>
                       </button>
                       <span className="tip" role="tooltip">
                         <strong>
@@ -740,7 +859,8 @@ export default function TakhrijApp() {
                     ) : r.englishText ? (
                       <>
                         <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 600 }}>
-                          Traduction française non disponible pour ce recueil · Texte anglais officiel :
+                          <span className="d-only">Traduction française non disponible pour ce recueil · Texte anglais officiel :</span>
+                          <span className="m-only">Traduction anglaise</span>
                         </span>
                         <p className="serif frtxt" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
                           {r.englishText}
@@ -755,7 +875,8 @@ export default function TakhrijApp() {
                         <path d="M12 7.828a4 4 0 0 0 4 4c.932 0 1.398 0 1.765.152a2 2 0 0 1 1.083 1.082c.152.368.152.834.152 1.766V15c0 2.828 0 4.243-.879 5.122S15.828 21 13 21h-2c-2.828 0-4.242 0-5.121-.878C5 19.242 5 17.828 5 14.999v-4c0-2.808 0-4.212.674-5.221a4 4 0 0 1 1.103-1.104c.39-.26.837-.42 1.402-.518 1.538-.267 2.307-.401 2.99.09.073.053.165.13.23.193C12 5.028 12 5.961 12 7.828" />
                         <path d="M14 6.365c0-1.004 0-1.506.304-1.636s.666.219 1.39.915l2.792 2.688c.316.304.501.701.507 1.14.003.186-.147.356-.334.356H16l-.204-.011A2 2 0 0 1 14 7.827z" />
                       </svg>
-                      Copier la citation vérifiée
+                      <span className="d-only">Copier la citation vérifiée</span>
+                      <span className="m-only">Copier</span>
                     </button>
 
                     {!r.isFabricatedPhrase && (
@@ -764,7 +885,8 @@ export default function TakhrijApp() {
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                             <path d="M7 13c.552 0 1.036.023 1.454.058 1.364.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.363-1.124 2.374-2.488 2.488C8.036 20.977 7.552 21 7 21s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.125-2.488-2.488A17 17 0 0 1 3 17c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C5.964 13.023 6.448 13 7 13M17 13c.552 0 1.036.023 1.454.058 1.363.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.363-1.125 2.374-2.488 2.488-.418.035-.902.058-1.454.058s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.125-2.488-2.488A18 18 0 0 1 13 17c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488.418-.035.902-.058 1.454-.058M7 3c.552 0 1.036.023 1.454.058 1.364.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.364-1.124 2.374-2.488 2.488C8.036 10.977 7.552 11 7 11s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.124-2.488-2.488A17 17 0 0 1 3 7c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C5.964 3.023 6.448 3 7 3M17 3c.552 0 1.036.023 1.454.058 1.363.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.364-1.125 2.374-2.488 2.488-.418.035-.902.058-1.454.058s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.124-2.488-2.488A18 18 0 0 1 13 7c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C15.964 3.023 16.448 3 17 3" />
                           </svg>
-                          Comparer les éditions
+                          <span className="d-only">Comparer les éditions</span>
+                          <span className="m-only">Éditions</span>
                         </button>
 
                         <button className="btn" onClick={() => openInBookFromResult(r)}>
@@ -775,7 +897,8 @@ export default function TakhrijApp() {
                               clipRule="evenodd"
                             />
                           </svg>
-                          Ouvrir dans le livre
+                          <span className="d-only">Ouvrir dans le livre</span>
+                          <span className="m-only">Livre</span>
                         </button>
                       </>
                     )}
@@ -790,13 +913,14 @@ export default function TakhrijApp() {
       {tab === 'lib' && !currentBook && (
         <main className="pg" style={{ maxWidth: '1200px', margin: '0 auto', padding: '48px 24px 96px', display: 'flex', flexDirection: 'column', gap: '32px' }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '720px' }}>
-            <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
+            <p className="d-only" style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
               Bibliothèque vérifiée
             </p>
             <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.15, fontWeight: 500, letterSpacing: '-0.02em' }}>
-              Les recueils de référence, indexés et annotés.
+              <span className="d-only">Les recueils de référence, indexés et annotés.</span>
+              <span className="m-only">Recueils</span>
             </h1>
-            <p style={{ margin: 0, fontSize: '16px', color: 'var(--muted)' }}>
+            <p className="d-only" style={{ margin: 0, fontSize: '16px', color: 'var(--muted)' }}>
               Les six livres (Kutub as-Sitta) et les 40 Hadiths an-Nawawi chargés directement depuis votre base locale.
             </p>
           </header>
@@ -824,7 +948,7 @@ export default function TakhrijApp() {
                   </span>
                   <span style={{ fontSize: '13px', color: 'var(--muted)' }}>hadiths</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                <div className="d-only" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {b.editions.map((e) => (
                     <span key={e} style={{ fontSize: '12px', padding: '3px 8px', borderRadius: '6px', background: 'var(--subtle)', color: 'var(--muted)' }}>
                       {e}
@@ -855,7 +979,7 @@ export default function TakhrijApp() {
               </span>
             </div>
             <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
-              {currentBook.count.toLocaleString('fr-FR')} hadiths · {currentBook.author}
+              {currentBook.count.toLocaleString('fr-FR')} hadiths<span className="d-only"> · {currentBook.author}</span>
             </span>
           </div>
 
@@ -907,7 +1031,7 @@ export default function TakhrijApp() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--faint)', marginRight: '4px' }}>Authenticité</span>
+                  <span className="d-only" style={{ fontSize: '13px', color: 'var(--faint)', marginRight: '4px' }}>Authenticité</span>
                   {(
                     [
                       ['all', 'Tous'],
@@ -948,14 +1072,14 @@ export default function TakhrijApp() {
                             n° {h.hadithNumber}
                           </span>
                           {h.hadithInChapter && (
-                            <span style={{ fontSize: '14px', color: 'var(--muted)' }}>
+                            <span className="d-only" style={{ fontSize: '14px', color: 'var(--muted)' }}>
                               Hadith {h.hadithInChapter} du chapitre
                             </span>
                           )}
                         </div>
                         <span className="tipwrap">
                           <button className={`g g-${h.gradeCategory}`}>
-                            {gInfo.label} <span style={{ fontWeight: 500, opacity: 0.85 }}>— {h.judgeName}</span>
+                            {gInfo.label} <span className="d-only" style={{ fontWeight: 500, opacity: 0.85 }}>— {h.judgeName}</span>
                           </button>
                           <span className="tip" role="tooltip">
                             <strong>
@@ -996,15 +1120,16 @@ export default function TakhrijApp() {
         <main className="pg" style={{ maxWidth: '920px', margin: '0 auto', padding: '48px 24px 96px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '16px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
+              <p className="d-only" style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
                 Historique
               </p>
               <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', fontWeight: 500, letterSpacing: '-0.02em' }}>
-                Vos dernières vérifications
+                <span className="d-only">Vos dernières vérifications</span>
+                <span className="m-only">Historique</span>
               </h1>
             </div>
             <span style={{ fontSize: '14px', color: 'var(--muted)' }}>
-              {history.length} vérifications · {okHistoryCount} entièrement confirmées
+              {history.length} vérifications<span className="d-only"> · {okHistoryCount} entièrement confirmées</span>
             </span>
           </header>
 
