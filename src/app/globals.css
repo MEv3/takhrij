@@ -325,11 +325,12 @@ body {
   .d-only { display: none !important; }
   .m-only { display: revert !important; }
 
-  /* En-tête : logo + hamburger sur une ligne */
+  /* En-tête : logo + bouton thème + hamburger sur une ligne */
   .topnav { position: relative; }
   .navin { flex-wrap: nowrap !important; padding-top: 10px !important; padding-bottom: 10px !important; }
-  .tabs, .themebtn { display: none !important; }
-  .burger { display: inline-flex; flex: none; order: 3; margin-left: auto; }
+  .tabs { display: none !important; }
+  .themebtn { flex: none; order: 2; margin-left: auto; width: 44px; height: 44px; }
+  .burger { display: inline-flex; flex: none; order: 3; width: 44px; height: 44px; }
 
   .menu-backdrop {
     display: block;
@@ -371,17 +372,15 @@ body {
   .menu-item:active { background: var(--subtle); }
   .menu-item.on { background: var(--brand-soft); color: var(--brand-text); }
   .menu-count { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--border); color: var(--text); }
-  .menu-sep { height: 1px; margin: 4px 8px; background: var(--border); }
 
   /* Titre et accroche courts */
   .h1 { font-size: 26px !important; }
   .lede-m { font-size: 15px; }
 
-  /* Exemples : une ligne défilante de puces compactes */
-  .examples { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter, 20px)); padding: 0 var(--gutter, 20px) 2px; scroll-padding-inline: var(--gutter, 20px); }
-  .examples::-webkit-scrollbar { display: none; }
-  .examples .chip { flex: 0 0 auto; max-width: none; min-height: 44px; padding: 0 14px; justify-content: center; }
-  .examples .chip span { white-space: nowrap; font-size: 14px !important; }
+  /* Exemples : une colonne de puces pleine largeur, sans défilement horizontal */
+  .examples { flex-direction: column; flex-wrap: nowrap !important; gap: 8px !important; }
+  .examples .chip { width: 100%; max-width: none; min-height: 44px; padding: 10px 14px; justify-content: flex-start; text-align: left; }
+  .examples .chip span { white-space: normal; font-size: 14px !important; }
 
   /* Actions des cartes : 3 boutons courts sur une ligne */
   .acts { flex-wrap: nowrap !important; }
