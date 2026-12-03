@@ -47,6 +47,72 @@ function numberingBadgeShort(r: VerifiedResult, mode: 'references' | 'keywords' 
   return 'Num. internationale';
 }
 
+/** Identifiants des recueils sur Sunnah.com (qui utilise la numérotation internationale). */
+const SUNNAH_SLUGS: Record<string, string> = {
+  bukhari: 'bukhari',
+  muslim: 'muslim',
+  abudawud: 'abudawud',
+  tirmidhi: 'tirmidhi',
+  nasai: 'nasai',
+  ibnmajah: 'ibnmajah',
+  nawawi: 'nawawi40',
+};
+
+/** Lien direct vers le hadith sur Sunnah.com, ou null s'il n'est pas dans un recueil référencé. */
+function getSunnahUrl(bookKey: string, hadithNumber?: number | string): string | null {
+  const slug = SUNNAH_SLUGS[bookKey];
+  if (!slug || bookKey === 'hors' || hadithNumber === undefined || hadithNumber === null || hadithNumber === '') return null;
+  return `https://sunnah.com/${slug}:${hadithNumber}`;
+}
+
+/** Nombre de mots gardés en fin de texte pour la recherche Dorar. */
+const DORAR_SNIPPET_WORDS = 9;
+
+/**
+ * Recherche Dorar.net à partir du texte arabe.
+ * On garde les derniers mots : ils couvrent le cœur du matn plutôt que la chaîne de transmission (isnad),
+ * ce qui donne des résultats bien plus précis. Voyelles brèves, tatwil et ponctuation sont retirés.
+ */
+function getDorarUrl(arabicText?: string): string | null {
+  if (!arabicText || !arabicText.trim()) return null;
+  const words = arabicText
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[«»"'.،؛؟!:()[\]]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w));
+  if (words.length === 0) return null;
+  const snippet = words.slice(-DORAR_SNIPPET_WORDS).join(' ');
+  return `https://www.dorar.net/hadith/search?q=${encodeURIComponent(snippet)}`;
+}
+
+const EXTERNAL_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+  </svg>
+);
+
+/** Boutons de contre-vérification externe (Sunnah.com, Dorar.net), ouverts dans un nouvel onglet. */
+function ExternalCheckLinks({ r }: { r: VerifiedResult }) {
+  const sunnah = getSunnahUrl(r.bookKey, r.hadithNumber);
+  const dorar = getDorarUrl(r.arabicText);
+  return (
+    <>
+      {sunnah && (
+        <a className="btn" href={sunnah} target="_blank" rel="noopener noreferrer" aria-label="Voir sur Sunnah.com (nouvel onglet)">
+          {EXTERNAL_ICON}
+          Sunnah.com
+        </a>
+      )}
+      {dorar && (
+        <a className="btn" href={dorar} target="_blank" rel="noopener noreferrer" aria-label="Rechercher sur Dorar.net (nouvel onglet)">
+          {EXTERNAL_ICON}
+          Dorar.net
+        </a>
+      )}
+    </>
+  );
+}
+
 const MOBILE_QUERY = '(max-width: 720px)';
 
 /** true sur mobile (≤ 720 px) ; false au rendu serveur. */
@@ -893,6 +959,8 @@ export default function TakhrijApp() {
                         </button>
                       </>
                     )}
+
+                    <ExternalCheckLinks r={r} />
                   </footer>
                 </article>
               );
@@ -1098,6 +1166,7 @@ export default function TakhrijApp() {
                         <button className="btn" onClick={() => setCmpItem(h)}>
                           Éditions
                         </button>
+                        <ExternalCheckLinks r={h} />
                       </div>
                     </article>
                   );

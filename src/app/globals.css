@@ -85,6 +85,8 @@ body {
 .app img, .app svg { max-width: 100%; }
 :where(.app) button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
 .app a { color: var(--gold); }
+/* Liens stylés en bouton (contre-vérification externe) : même rendu qu'un .btn */
+.app a.btn { color: var(--text); text-decoration: none; cursor: pointer; }
 
 .ar { font-family: var(--font-amiri), 'Amiri', 'Noto Naskh Arabic', serif; }
 .wordmark { font-family: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif; }
@@ -382,9 +384,10 @@ body {
   .examples .chip { width: 100%; max-width: none; min-height: 44px; padding: 10px 14px; justify-content: flex-start; text-align: left; }
   .examples .chip span { white-space: normal; font-size: 14px !important; }
 
-  /* Actions des cartes : 3 boutons courts sur une ligne */
-  .acts { flex-wrap: nowrap !important; }
-  .acts .btn { flex: 1 1 0 !important; justify-content: center; padding: 0 8px; }
+  /* Actions des cartes : boutons à la largeur de leur libellé, étirés pour remplir chaque ligne ;
+     retour à la ligne propre quand ils ne tiennent pas (liens externes en 2e ligne) */
+  .acts { flex-wrap: wrap !important; }
+  .acts .btn { flex: 1 1 auto !important; justify-content: center; padding: 0 12px; white-space: nowrap; }
 }
 
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
