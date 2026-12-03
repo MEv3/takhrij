@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { FabricatedJudge, FabricatedPhrase } from './fabricated';
 
 export interface HadithGrade {
   name: string;
@@ -52,6 +53,8 @@ export interface VerifiedResult {
   judgeName: string;
   nearbyNumbers?: number[];
   isFabricatedPhrase?: boolean;
+  /** Savants et ouvrages qui jugent la phrase inventée (phrases hors recueils uniquement). */
+  fabricatedJudges?: FabricatedJudge[];
 }
 
 const BOOK_ALIASES: Record<string, string[]> = {
@@ -384,6 +387,25 @@ export function searchByKeywords(keywordQuery: string, limit = 15): VerifiedResu
   return results;
 }
 
+/** Résultat « hadith non attesté » pour une phrase reconnue dans la liste curée (lib/fabricated.ts). */
+export function buildFabricatedResult(p: FabricatedPhrase): VerifiedResult {
+  return {
+    queryRaw: p.french,
+    bookKey: 'hors',
+    bookTitle: 'Hadith non attesté',
+    bookShort: 'Non attesté',
+    bookArabic: '',
+    requestedNumber: '—',
+    found: true,
+    arabicText: p.arabic,
+    frenchText: p.french,
+    gradeCategory: 'mawdu',
+    judgeName: p.judges.map((j) => j.name).join(' · '),
+    isFabricatedPhrase: true,
+    fabricatedJudges: p.judges,
+  };
+}
+
 export function getLibraryOverview() {
   return Object.entries(BOOKS_META).map(([key, meta]) => {
     const book = loadBook(key);
@@ -415,15 +437,33 @@ export function getLibraryOverview() {
   });
 }
 
-export function getChapterHadiths(bookKey: string, chapterId: number): VerifiedResult[] {
+/** Taille d'une page de la Bibliothèque. */
+export const LIBRARY_PAGE = 60;
+
+/**
+ * Hadiths d'un chapitre, par page. Avec `around`, la page commence quelques hadiths avant
+ * le hadith visé pour qu'il soit toujours chargé (plus de plafond silencieux à 60).
+ */
+export function getChapterHadiths(
+  bookKey: string,
+  chapterId: number,
+  opts: { offset?: number; limit?: number; around?: number } = {}
+): { hadiths: VerifiedResult[]; total: number; offset: number } {
   const book = loadBook(bookKey);
   const base = book.eng || book.ara || book.fra;
-  if (!base) return [];
+  if (!base) return { hadiths: [], total: 0, offset: 0 };
 
-  const matching =
-    chapterId === 0
-      ? base.hadiths.slice(0, 60)
-      : base.hadiths.filter((h) => h.reference?.book === chapterId).slice(0, 60);
+  const all = chapterId === 0 ? base.hadiths : base.hadiths.filter((h) => h.reference?.book === chapterId);
+  const limit = Math.min(Math.max(opts.limit ?? LIBRARY_PAGE, 1), 200);
+  let offset = Math.min(Math.max(opts.offset ?? 0, 0), Math.max(all.length - 1, 0));
+  if (opts.around !== undefined) {
+    const idx = all.findIndex((h) => h.hadithnumber === opts.around);
+    if (idx >= 0) offset = Math.max(0, idx - 5);
+  }
 
-  return matching.map((h) => verifySingleReference(bookKey, h.hadithnumber));
+  return {
+    hadiths: all.slice(offset, offset + limit).map((h) => verifySingleReference(bookKey, h.hadithnumber)),
+    total: all.length,
+    offset,
+  };
 }

@@ -1,0 +1,638 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T22:30:24+00:00",
+  "title": "Design System: Takhrij",
+  "extensions": {
+    "colorMeta": {
+      "ivory-paper": {
+        "role": "neutral",
+        "displayName": "Papier ivoire",
+        "canonical": "#FAF9F6",
+        "oklch": "oklch(98.2% 0.004 91.4)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262523",
+          "#434240",
+          "#62615F",
+          "#838280",
+          "#A6A5A2",
+          "#CAC9C6",
+          "#EFEEEB"
+        ]
+      },
+      "leaf-white": {
+        "role": "neutral",
+        "displayName": "Feuillet blanc",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "vellum-shade": {
+        "role": "neutral",
+        "displayName": "Ombre de vélin",
+        "canonical": "#F3F2EE",
+        "oklch": "oklch(96.1% 0.005 95.1)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#43423F",
+          "#62615E",
+          "#83827F",
+          "#A6A5A1",
+          "#CAC9C5",
+          "#EFEEEA"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Filet",
+        "canonical": "#E5E7EB",
+        "oklch": "oklch(92.8% 0.006 264.5)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#242528",
+          "#404245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A9",
+          "#C7C9CD",
+          "#ECEEF2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#111827",
+        "oklch": "oklch(21.0% 0.032 264.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#22252B",
+          "#3D424D",
+          "#596171",
+          "#7A8294",
+          "#9FA5B2",
+          "#C5C9D1",
+          "#EDEEF2"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Encre adoucie",
+        "canonical": "#4B5563",
+        "oklch": "oklch(44.6% 0.026 256.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#22252A",
+          "#3D424B",
+          "#59626F",
+          "#7A8390",
+          "#9FA6AF",
+          "#C5C9CF",
+          "#EDEFF1"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Encre pâle",
+        "canonical": "#5F6672",
+        "oklch": "oklch(50.8% 0.021 261.3)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232529",
+          "#3E4249",
+          "#5B626C",
+          "#7C838E",
+          "#A0A5AD",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "scholar-green": {
+        "role": "primary",
+        "displayName": "Vert des savants",
+        "canonical": "#0F5132",
+        "oklch": "oklch(38.6% 0.083 157.5)",
+        "tonalRamp": [
+          "#070D09",
+          "#182A1F",
+          "#294A37",
+          "#3B6E51",
+          "#5C9071",
+          "#8BAF99",
+          "#BACFC2",
+          "#E8F1EB"
+        ]
+      },
+      "scholar-green-wash": {
+        "role": "primary",
+        "displayName": "Lavis vert",
+        "canonical": "#E8F2EC",
+        "oklch": "oklch(95.2% 0.013 159.9)",
+        "tonalRamp": [
+          "#0A0B0B",
+          "#232624",
+          "#3E4340",
+          "#5C635F",
+          "#7D8580",
+          "#A1A7A3",
+          "#C7CAC8",
+          "#EDEFEE"
+        ]
+      },
+      "rubric-gold": {
+        "role": "secondary",
+        "displayName": "Or de rubrique",
+        "canonical": "#B45309",
+        "oklch": "oklch(55.5% 0.146 49.0)",
+        "tonalRamp": [
+          "#130804",
+          "#391C0B",
+          "#67310E",
+          "#98460B",
+          "#BE6836",
+          "#D49472",
+          "#E7C0AB",
+          "#FCEBE2"
+        ]
+      },
+      "gilt-logo": {
+        "role": "secondary",
+        "displayName": "Or du logo",
+        "canonical": "#B8913A",
+        "oklch": "oklch(67.7% 0.114 84.4)",
+        "tonalRamp": [
+          "#0F0B04",
+          "#2E230B",
+          "#533E0C",
+          "#7B5C05",
+          "#9E7D34",
+          "#BAA272",
+          "#D6C8AB",
+          "#F4EEE2"
+        ]
+      },
+      "logo-ink": {
+        "role": "secondary",
+        "displayName": "Encre du logo",
+        "canonical": "#0E3F2C",
+        "oklch": "oklch(33.0% 0.062 163.1)",
+        "tonalRamp": [
+          "#080C0A",
+          "#1B2922",
+          "#2F493C",
+          "#446B58",
+          "#648D79",
+          "#90AD9E",
+          "#BDCEC5",
+          "#E9F0ED"
+        ]
+      },
+      "grade-hasan": {
+        "role": "tertiary",
+        "displayName": "Jugement Hasan",
+        "canonical": "#0F6E75",
+        "oklch": "oklch(49.2% 0.080 202.9)",
+        "tonalRamp": [
+          "#060D0D",
+          "#12292B",
+          "#1C4A4E",
+          "#256D73",
+          "#4A8F95",
+          "#80AFB3",
+          "#B4CFD2",
+          "#E6F1F2"
+        ]
+      },
+      "grade-hasan-wash": {
+        "role": "tertiary",
+        "displayName": "Lavis Hasan",
+        "canonical": "#E4F2F3",
+        "oklch": "oklch(95.1% 0.015 202.1)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222626",
+          "#3D4444",
+          "#596464",
+          "#7A8586",
+          "#9FA7A7",
+          "#C5CACA",
+          "#EDEFEF"
+        ]
+      },
+      "grade-daif": {
+        "role": "tertiary",
+        "displayName": "Jugement Da‘if",
+        "canonical": "#B0490A",
+        "oklch": "oklch(53.4% 0.149 44.7)",
+        "tonalRamp": [
+          "#130804",
+          "#3A1B0D",
+          "#692F12",
+          "#9B4314",
+          "#C1663A",
+          "#D69275",
+          "#E9BFAD",
+          "#FCEAE2"
+        ]
+      },
+      "grade-daif-wash": {
+        "role": "tertiary",
+        "displayName": "Lavis Da‘if",
+        "canonical": "#FDF0E3",
+        "oklch": "oklch(96.2% 0.022 67.6)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#282421",
+          "#47413A",
+          "#695F56",
+          "#8A8076",
+          "#ABA49C",
+          "#CDC8C4",
+          "#F0EEEC"
+        ]
+      },
+      "grade-mawdu": {
+        "role": "tertiary",
+        "displayName": "Jugement Mawdu‘",
+        "canonical": "#9B2C1F",
+        "oklch": "oklch(46.3% 0.149 30.2)",
+        "tonalRamp": [
+          "#130806",
+          "#3B1A15",
+          "#6B2C23",
+          "#9E3E31",
+          "#C46151",
+          "#D98F82",
+          "#EBBDB4",
+          "#FDE9E6"
+        ]
+      },
+      "grade-mawdu-wash": {
+        "role": "tertiary",
+        "displayName": "Lavis Mawdu‘",
+        "canonical": "#FBEAE7",
+        "oklch": "oklch(95.0% 0.019 29.5)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#282423",
+          "#48403E",
+          "#6A5E5C",
+          "#8C7F7D",
+          "#ACA2A1",
+          "#CEC7C6",
+          "#F0EEED"
+        ]
+      },
+      "night-paper": {
+        "role": "neutral",
+        "displayName": "Papier de nuit",
+        "canonical": "#121411",
+        "oklch": "oklch(18.8% 0.007 135.0)",
+        "tonalRamp": [
+          "#0A0C09",
+          "#242623",
+          "#40433F",
+          "#60625E",
+          "#81837F",
+          "#A3A6A2",
+          "#C7CAC6",
+          "#ECEFEB"
+        ]
+      },
+      "night-leaf": {
+        "role": "neutral",
+        "displayName": "Feuillet de nuit",
+        "canonical": "#1B1D19",
+        "oklch": "oklch(22.7% 0.008 128.9)",
+        "tonalRamp": [
+          "#0A0C08",
+          "#242622",
+          "#41433E",
+          "#60625D",
+          "#81837E",
+          "#A3A6A1",
+          "#C7CAC5",
+          "#EDF0EA"
+        ]
+      },
+      "night-shade": {
+        "role": "neutral",
+        "displayName": "Ombre de nuit",
+        "canonical": "#181A16",
+        "oklch": "oklch(21.4% 0.008 128.9)",
+        "tonalRamp": [
+          "#0A0C08",
+          "#242622",
+          "#41433E",
+          "#60625D",
+          "#81837E",
+          "#A3A6A1",
+          "#C7CAC5",
+          "#EDF0EA"
+        ]
+      },
+      "night-hairline": {
+        "role": "neutral",
+        "displayName": "Filet de nuit",
+        "canonical": "#2C2F29",
+        "oklch": "oklch(30.0% 0.011 128.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242523",
+          "#41433F",
+          "#5F625C",
+          "#80847D",
+          "#A4A6A1",
+          "#C8CAC7",
+          "#EEEFED"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Encre de nuit",
+        "canonical": "#EDEFEA",
+        "oklch": "oklch(94.9% 0.007 124.5)",
+        "tonalRamp": [
+          "#0A0C09",
+          "#242622",
+          "#41433F",
+          "#60625E",
+          "#81837F",
+          "#A4A6A1",
+          "#C8CAC5",
+          "#EDEFEA"
+        ]
+      },
+      "night-ink-muted": {
+        "role": "neutral",
+        "displayName": "Encre de nuit adoucie",
+        "canonical": "#B4B8AF",
+        "oklch": "oklch(77.7% 0.013 126.4)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#242523",
+          "#41433E",
+          "#5F625B",
+          "#80847C",
+          "#A4A6A0",
+          "#C8CAC6",
+          "#EEEFED"
+        ]
+      },
+      "night-green": {
+        "role": "primary",
+        "displayName": "Vert de nuit",
+        "canonical": "#1F7D53",
+        "oklch": "oklch(52.5% 0.109 159.1)",
+        "tonalRamp": [
+          "#060D09",
+          "#122B1E",
+          "#1C4D35",
+          "#25714D",
+          "#4A946E",
+          "#81B296",
+          "#B4D2C0",
+          "#E6F2EB"
+        ]
+      },
+      "night-green-text": {
+        "role": "primary",
+        "displayName": "Vert de nuit (texte)",
+        "canonical": "#5CC48C",
+        "oklch": "oklch(74.3% 0.128 157.6)",
+        "tonalRamp": [
+          "#050E08",
+          "#0E2C1C",
+          "#124E31",
+          "#0F7447",
+          "#3D9668",
+          "#7AB492",
+          "#B1D3BE",
+          "#E5F3E9"
+        ]
+      },
+      "night-gold": {
+        "role": "secondary",
+        "displayName": "Or de nuit",
+        "canonical": "#F0A64A",
+        "oklch": "oklch(78.1% 0.137 69.0)",
+        "tonalRamp": [
+          "#110A03",
+          "#352006",
+          "#5F3800",
+          "#8C5200",
+          "#B07321",
+          "#C89C69",
+          "#DFC4A7",
+          "#F8ECE0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Titre de page ; 26px sur mobile."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Nom du recueil en tête de carte de résultat."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Nom des recueils dans la Bibliothèque."
+      },
+      "arabic": {
+        "displayName": "Arabe",
+        "purpose": "Texte du hadith ; toujours le plus grand de la carte, aligné à droite."
+      },
+      "translation": {
+        "displayName": "Traduction",
+        "purpose": "Traduction française ou anglaise, en serif de livre."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texte d'interface et accroches."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Étiquettes de catégorie en or, petites capitales espacées ; jamais de sur-titre au-dessus d'un titre."
+      },
+      "wordmark": {
+        "displayName": "Mot-symbole",
+        "purpose": "Nom TAKHRIJ dans le logo uniquement."
+      }
+    },
+    "shadows": [
+      {
+        "name": "feuillet-pose",
+        "value": "0 1px 2px rgba(17,24,39,.04), 0 12px 32px -18px rgba(17,24,39,.14)",
+        "purpose": "Cartes et bloc de saisie, mode clair uniquement (aucune ombre en mode sombre)."
+      },
+      {
+        "name": "menu-flottant",
+        "value": "0 18px 40px -16px rgba(0,0,0,.35)",
+        "purpose": "Panneau du menu mobile."
+      },
+      {
+        "name": "focus-champ",
+        "value": "0 0 0 3px var(--brand-soft)",
+        "purpose": "Halo de focus des champs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "etat-rapide",
+        "value": "150ms ease",
+        "purpose": "Survol, bordures, info-bulles."
+      },
+      {
+        "name": "menu-in",
+        "value": "160ms ease-out, opacity 0 et translateY(-4px) vers l’état final",
+        "purpose": "Ouverture du menu mobile."
+      },
+      {
+        "name": "panneau",
+        "value": "200ms ease-out",
+        "purpose": "Tiroir de comparaison des éditions et notification."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "petit-telephone",
+        "value": "430px"
+      },
+      {
+        "name": "mobile",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale de l'écran (Vérifier). Un seul par écran.",
+      "html": "<button class=\"ds-btn-primary\">Vérifier</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 20px; border:0; border-radius:10px; background:#0F5132; color:#FFFFFF; font:600 14px Inter, system-ui, sans-serif; cursor:pointer; transition:filter .15s; } .ds-btn-primary:hover { filter:brightness(1.1); } .ds-btn-primary:focus-visible { outline:2px solid #0F5132; outline-offset:2px; }"
+    },
+    {
+      "name": "Bouton secondaire",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Actions de carte : Copier, Éditions, Livre.",
+      "html": "<button class=\"ds-btn\">Copier</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 16px; border:1px solid #E5E7EB; border-radius:8px; background:#FFFFFF; color:#111827; font:500 14px Inter, system-ui, sans-serif; cursor:pointer; transition:background .15s; } .ds-btn:hover { background:#F3F2EE; } .ds-btn:focus-visible { outline:2px solid #0F5132; outline-offset:2px; }"
+    },
+    {
+      "name": "Lien de contre-vérification",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Lien externe (Sunnah.com, Dorar.net) au rendu exact du bouton secondaire, ouvert dans un nouvel onglet.",
+      "html": "<a class=\"ds-btn-link\" href=\"https://sunnah.com/muslim:738\" target=\"_blank\" rel=\"noopener noreferrer\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4\"/></svg>Sunnah.com</a>",
+      "css": ".ds-btn-link { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 16px; border:1px solid #E5E7EB; border-radius:8px; background:#FFFFFF; color:#111827; font:500 14px Inter, system-ui, sans-serif; text-decoration:none; transition:background .15s; } .ds-btn-link:hover { background:#F3F2EE; } .ds-btn-link:focus-visible { outline:2px solid #0F5132; outline-offset:2px; }"
+    },
+    {
+      "name": "Champ de saisie",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Zone où l’on colle références ou texte. 16px minimum.",
+      "html": "<textarea class=\"ds-field\" rows=\"3\" placeholder=\"Ex. : Sahih Muslim 738\"></textarea>",
+      "css": ".ds-field { width:100%; padding:12px; border:1px solid #E5E7EB; border-radius:10px; background:#FFFFFF; color:#111827; font:400 16px/1.5 Inter, system-ui, sans-serif; outline:none; resize:vertical; transition:border-color .15s, box-shadow .15s; } .ds-field:focus-visible { border-color:#0F5132; box-shadow:0 0 0 3px #E8F2EC; }"
+    },
+    {
+      "name": "Navigation desktop",
+      "kind": "nav",
+      "refersTo": "nav-tab",
+      "description": "Onglets Vérificateur / Bibliothèque / Historique ; actif en ombre de vélin.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-word\">TAKHRIJ</span><a class=\"ds-tab on\" href=\"#\">Vérificateur</a><a class=\"ds-tab\" href=\"#\">Bibliothèque</a><a class=\"ds-tab\" href=\"#\">Historique</a></nav>",
+      "css": ".ds-nav { display:flex; align-items:center; gap:8px; padding:12px 16px; background:#FAF9F6; border-bottom:1px solid #E5E7EB; } .ds-word { margin-right:auto; font:600 18px 'Cormorant Garamond', Georgia, serif; letter-spacing:.26em; color:#0E3F2C; } .ds-tab { display:inline-flex; align-items:center; height:40px; padding:0 14px; border-radius:8px; font:400 14px Inter, system-ui, sans-serif; color:#4B5563; text-decoration:none; } .ds-tab:hover { background:#F3F2EE; color:#111827; } .ds-tab.on { background:#F3F2EE; color:#111827; font-weight:500; box-shadow:inset 0 0 0 1px #E5E7EB; } .ds-tab:focus-visible { outline:2px solid #0F5132; outline-offset:2px; }"
+    },
+    {
+      "name": "Exemple cliquable",
+      "kind": "chip",
+      "refersTo": "chip-example",
+      "description": "Exemple de requête ; sélectionné en lavis vert.",
+      "html": "<button class=\"ds-chip\">Muslim 738</button><button class=\"ds-chip on\">Bukhari 998 · Muslim 751</button>",
+      "css": ".ds-chip { display:inline-flex; align-items:center; min-height:44px; padding:12px 16px; margin:0 8px 8px 0; border:1px solid #E5E7EB; border-radius:10px; background:#FFFFFF; color:#111827; font:500 14px Inter, system-ui, sans-serif; cursor:pointer; transition:border-color .15s; } .ds-chip:hover { border-color:#0F5132; } .ds-chip.on { border-color:#0F5132; background:#E8F2EC; } .ds-chip:focus-visible { outline:2px solid #0F5132; outline-offset:2px; }"
+    },
+    {
+      "name": "Badges de jugement",
+      "kind": "custom",
+      "refersTo": "grade-sahih",
+      "description": "Jugement toujours suivi du savant qui l’a prononcé. Teintes réservées à cet usage.",
+      "html": "<span class=\"ds-g ds-g-sahih\">Sahih — Al-Albani</span><span class=\"ds-g ds-g-hasan\">Hasan</span><span class=\"ds-g ds-g-daif\">Da‘if</span><span class=\"ds-g ds-g-mawdu\">Mawdu‘</span>",
+      "css": ".ds-g { display:inline-flex; align-items:center; margin:0 6px 6px 0; padding:7px 12px; border-radius:999px; font:600 13px Inter, system-ui, sans-serif; white-space:nowrap; } .ds-g-sahih { color:#0F5132; background:#E8F2EC; } .ds-g-hasan { color:#0F6E75; background:#E4F2F3; } .ds-g-daif { color:#B0490A; background:#FDF0E3; } .ds-g-mawdu { color:#9B2C1F; background:#FBEAE7; }"
+    },
+    {
+      "name": "Carte de résultat",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Feuillet blanc : recueil, numéro en or, texte arabe roi en Amiri, traduction en serif.",
+      "html": "<article class=\"ds-card\"><h3 class=\"ds-card-t\">Sahih Muslim <span>n° 738</span></h3><p class=\"ds-ar\" lang=\"ar\" dir=\"rtl\">كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم يَغْتَسِلُ بِالصَّاعِ</p><p class=\"ds-tr\">Le Messager d’Allah ﷺ se lavait avec un sâ‘ d’eau.</p></article>",
+      "css": ".ds-card { padding:24px; border:1px solid #E5E7EB; border-radius:14px; background:#FFFFFF; box-shadow:0 1px 2px rgba(17,24,39,.04), 0 12px 32px -18px rgba(17,24,39,.14); } .ds-card-t { margin:0 0 12px; font:600 26px/1.25 Newsreader, Georgia, serif; letter-spacing:-.01em; color:#111827; } .ds-card-t span { font-size:16px; color:#B45309; } .ds-ar { margin:0; font:400 30px/2.05 Amiri, 'Noto Naskh Arabic', serif; text-align:right; color:#111827; } .ds-tr { margin:12px 0 0; padding-top:12px; border-top:1px solid #E5E7EB; font:400 18px/1.7 Newsreader, Georgia, serif; color:#111827; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "L'Édition critique",
+    "overview": "Takhrij se lit comme une édition savante imprimée. Le texte arabe occupe le centre de la page, grand, aéré, composé en Amiri. Autour de lui, l'apparat critique reste discret : recueil, numéro, numérotation utilisée, chapitre, jugement et savant qui l'a prononcé. Le papier est ivoire, l'encre presque noire ; le vert profond et l'or jouent le rôle des rubriques d'un livre ancien, rares et toujours porteurs de sens.\n\nL'interface est un outil de travail, pas une vitrine. Densité modérée, hiérarchie nette, aucune décoration qui ne serve la lecture ou la vérification. L'ambition se voit dans la précision : alignements, interlignes, attribution exacte. Le mode sombre transpose la même page à la lueur d'une lampe : papier presque noir, encre claire, vert et or éclaircis pour rester lisibles.",
+    "keyCharacteristics": [
+      "Texte arabe roi : la plus grande taille de l'écran lui revient, jamais au titre.",
+      "Trois voix typographiques : serif de livre (Newsreader) pour titres et traductions, Amiri pour l'arabe, Inter pour l'interface.",
+      "Couleur rare et sémantique : vert = action et authentique, or = rubrique, teintes de jugement réservées aux badges.",
+      "Surfaces plates sur papier ivoire, filets fins, ombre à peine perceptible.",
+      "Mobile réduit à l'essentiel : un titre, un champ, un bouton, des exemples en colonne."
+    ],
+    "rules": [
+      {
+        "name": "La règle des rubriques",
+        "body": "Vert et or occupent au plus une petite fraction de l'écran. Le vert marque l'action principale et l'authentique ; l'or marque un repère. Jamais l'un à la place de l'autre.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle du jugement réservé",
+        "body": "Les teintes Hasan, Da‘if et Mawdu‘ ne servent qu'à exprimer un jugement. Ne jamais les employer comme décoration, alerte générique ou couleur de marque.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle de l'arabe roi",
+        "body": "Le bloc arabe est toujours le texte le plus grand de sa carte, avec l'interligne le plus généreux (au moins 1.9). Ne jamais le réduire pour faire tenir la mise en page.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle des trois voix",
+        "body": "Newsreader pour ce qui se lit, Inter pour ce qui se manipule, Amiri pour la source. Pas de quatrième famille hors du mot-symbole.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle de la page à plat",
+        "body": "Rien ne se soulève au repos. Une ombre plus marquée n'est permise qu'aux éléments qui flottent réellement au-dessus de la page (menu, info-bulle, notification).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** garder le fond en papier ivoire (#FAF9F6) et poser le contenu sur des feuillets blancs bordés d'un filet.",
+      "**Do** donner au texte arabe la plus grande taille de la carte (30px desktop, interligne 2.05) en Amiri, aligné à droite.",
+      "**Do** afficher chaque jugement avec le nom du savant et chaque résultat avec recueil, numéro et numérotation.",
+      "**Do** réserver le vert à l'action principale et à l'authentique, l'or aux repères (numéros, étiquettes, liens).",
+      "**Do** vérifier chaque écran en clair et en sombre, et à 375px de large.",
+      "**Do** garder des zones tactiles de 44px minimum sur mobile."
+    ],
+    "donts": [
+      "**Don't** employer les teintes de jugement (Hasan, Da‘if, Mawdu‘) hors des badges de jugement et des statuts.",
+      "**Don't** ajouter d'ombres marquées, de dégradés ou d'effets de verre sur des éléments posés à plat.",
+      "**Don't** introduire une quatrième famille de caractères en dehors du mot-symbole en Cormorant Garamond.",
+      "**Don't** réduire le texte arabe ou son interligne pour faire tenir une mise en page.",
+      "**Don't** afficher de survol sur écran tactile, ni de défilement horizontal sur mobile."
+    ]
+  }
+}

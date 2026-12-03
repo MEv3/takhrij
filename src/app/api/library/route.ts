@@ -7,8 +7,17 @@ export async function GET(request: Request) {
   const chapter = searchParams.get('chapter');
 
   if (book && chapter !== null) {
-    const hadiths = getChapterHadiths(book, Number(chapter));
-    return NextResponse.json({ hadiths });
+    const num = (name: string) => {
+      const v = searchParams.get(name);
+      const n = v === null || v === '' ? NaN : Number(v);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const page = getChapterHadiths(book, Number(chapter), {
+      offset: num('offset'),
+      limit: num('limit'),
+      around: num('around'),
+    });
+    return NextResponse.json(page);
   }
 
   const books = getLibraryOverview();

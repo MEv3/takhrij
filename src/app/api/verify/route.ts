@@ -4,8 +4,10 @@ import {
   verifyReferenceAllEditions,
   searchByKeywords,
   resultKey,
+  buildFabricatedResult,
   type VerifiedResult,
 } from '../../../lib/hadith-engine';
+import { detectFabricatedPhrases } from '../../../lib/fabricated';
 
 /** Supprime les doublons (même recueil + même hadith) en gardant la première occurrence. */
 function dedupe(results: VerifiedResult[]): VerifiedResult[] {
@@ -26,9 +28,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ mode: 'references', results: [], ambiguous: [] });
     }
 
+    // Phrases connues comme inventées (liste curée, mots entiers) : affichées en tête, quel que soit le mode.
+    const fabricated = detectFabricatedPhrases(query).map(buildFabricatedResult);
+
     const refs = parseReferences(query);
     if (refs.length > 0) {
-      const results = dedupe(refs.flatMap((r) => verifyReferenceAllEditions(r.bookKey, r.number, r.raw)));
+      const results = [...fabricated, ...dedupe(refs.flatMap((r) => verifyReferenceAllEditions(r.bookKey, r.number, r.raw)))];
 
       // Références dont le numéro renvoie plusieurs hadiths distincts selon l'édition.
       const ambiguous = refs
@@ -47,7 +52,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ mode: 'references', results, ambiguous });
     }
 
-    const results = dedupe(searchByKeywords(query, 15));
+    const results = [...fabricated, ...dedupe(searchByKeywords(query, 15))];
     return NextResponse.json({ mode: 'keywords', results, ambiguous: [] });
   } catch (err) {
     return NextResponse.json({ error: String(err), results: [], ambiguous: [] }, { status: 500 });

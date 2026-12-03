@@ -392,3 +392,75 @@ body {
 
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
+/* ───────── Verdict : badge de jugement + savant, toujours visibles ───────── */
+.verdict { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
+.judge { font-size: 13px; color: var(--muted); text-align: right; }
+
+/* ───────── Texte arabe composé : isnad atténué, matn roi, commentaire en pied ───────── */
+.artext { display: flex; flex-direction: column; gap: 10px; }
+.isnad { margin: 0; font-size: 18px; line-height: 1.9; color: var(--muted); text-align: right; }
+.isnad.note { font-size: 16px; color: var(--faint); border-top: 1px solid var(--border); padding-top: 10px; }
+
+/* Étiquette de numérotation */
+.numbadge { align-self: flex-start; max-width: 100%; margin-top: 4px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); color: var(--muted); }
+.numbadge.via-ar { border-color: var(--gold); color: var(--gold); }
+
+/* Ancre des résultats : le résumé reçoit le focus après une vérification */
+.results-anchor { scroll-margin-top: 88px; outline: none; }
+.results-anchor:focus-visible { box-shadow: 0 0 0 2px var(--brand); }
+
+/* ───────── Hadith non attesté ───────── */
+.warncard { overflow: hidden; display: flex; flex-direction: column; border-color: var(--mawdu) !important; }
+.warnhead { display: flex; gap: 14px; align-items: flex-start; padding: 18px 28px; background: var(--mawdu-bg); color: var(--mawdu); border-bottom: 1px solid var(--mawdu); }
+.warnhead svg { flex: none; margin-top: 6px; }
+.judges { margin: 0; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 16px; }
+.judges div { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 14px; }
+.judges dt { font-weight: 600; }
+.judges dd { margin: 0; color: var(--muted); }
+
+/* ───────── Concordance des éditions (référence ambiguë) ───────── */
+.concord { overflow: hidden; }
+.concord-head { padding: 24px 28px 18px; display: flex; flex-direction: column; gap: 8px; }
+.concord-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.concord-list > li + li { border-top: 1px solid var(--border); }
+.concord-row { display: grid !important; grid-template-columns: minmax(160px, 230px) minmax(0, 1fr) 18px; gap: 6px 20px; align-items: start; width: 100%; min-height: 44px; padding: 16px 28px !important; text-align: left; transition: background 0.15s ease; }
+.concord-row[aria-expanded="true"] { background: var(--subtle) !important; }
+.concord-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.concord-ed { display: flex; flex-direction: column; gap: 2px; }
+.concord-ed small, .concord-inc small { font-size: 12px; color: var(--muted); }
+.concord-num { font-family: var(--font-newsreader), Georgia, serif; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.concord-num.via-ar { color: var(--gold); }
+.concord-inc { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 15px; color: var(--text); }
+.concord-chev { margin-top: 6px; color: var(--muted); transition: transform 0.15s ease; }
+.concord-row[aria-expanded="true"] .concord-chev { transform: rotate(180deg); }
+.concord-body { display: flex; flex-direction: column; gap: 20px; padding: 24px 28px 28px; border-top: 1px solid var(--border); }
+
+@media (hover: hover) and (pointer: fine) {
+  .concord-row:hover { background: var(--subtle) !important; }
+}
+
+@media (max-width: 720px) {
+  .verdict { align-items: flex-start; }
+  .judge { text-align: left; }
+  .isnad { font-size: 16px; }
+  .isnad.note { font-size: 15px; }
+  .results-anchor { scroll-margin-top: 12px; }
+  .warnhead { padding: 16px; }
+  .concord-head { padding: 18px 16px 14px; }
+  .concord-row { grid-template-columns: minmax(0, 1fr) 18px; padding: 14px 16px !important; }
+  .concord-ed, .concord-inc { grid-column: 1; }
+  .concord-chev { grid-column: 2; grid-row: 1; }
+  .concord-body { padding: 18px 16px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .concord-row, .concord-chev { transition: none; }
+}
+
+/* Bibliothèque : pagination */
+.loadmore { align-self: center; justify-content: center; }
+.card.hl { outline: none; }
+
+/* Finitions : césures de titres et de paragraphes */
+h1, h2, .h1, .h2 { text-wrap: balance; }
+.frtxt, .lede-m, .concord-head p, .warncard p { text-wrap: pretty; }

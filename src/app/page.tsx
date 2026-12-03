@@ -15,14 +15,6 @@ interface LibraryBookInfo {
   chapters: Array<{ id: number; name: string; ar: string }>;
 }
 
-interface AmbiguousRef {
-  bookKey: string;
-  bookShort: string;
-  requestedNumber: number;
-  count: number;
-  hadithNumbers: number[];
-}
-
 /** Libellé explicite de la numérotation qui a permis de retrouver le hadith. */
 function numberingBadge(r: VerifiedResult, mode: 'references' | 'keywords' | null): string {
   const arabic = r.arabicNumber !== undefined && r.arabicNumber !== null && r.arabicNumber !== '' ? String(r.arabicNumber) : null;
@@ -65,6 +57,164 @@ function getSunnahUrl(bookKey: string, hadithNumber?: number | string): string |
   return `https://sunnah.com/${slug}:${hadithNumber}`;
 }
 
+/* ───────── Texte arabe : isnad, matn et commentaire de l'auteur ───────── */
+
+/** Voyelles brèves, shadda, alif suscrit et tatwil, tolérés entre les lettres. */
+const AR_MARKS = '[\\u064B-\\u065F\\u0670\\u0640]*';
+
+/** Expression qui retrouve une formule arabe quelle que soit sa vocalisation. */
+function arabicPattern(phrase: string): string {
+  return [...phrase].map((ch) => (ch === ' ' ? '\\s+' : ch + AR_MARKS)).join('');
+}
+
+const PROPHET_RE = new RegExp(
+  `(?:${['رسول الله', 'نبي الله', 'النبي'].map(arabicPattern).join('|')})\\s*(?:${arabicPattern('صلى الله عليه وسلم')}|ﷺ)`
+);
+const TIRMIDHI_NOTE_RE = new RegExp(arabicPattern('قال أبو عيسى'));
+const RAWAHU_RE = new RegExp(arabicPattern('رواه'), 'g');
+/** Mots qui ouvrent le matn juste avant la mention du Prophète ﷺ. */
+const MATN_OPENERS = new Set(['كان', 'ان', 'إن', 'أن', 'عن', 'قال', 'قالت', 'يقول', 'سمعت', 'رأيت', 'رايت']);
+
+function stripMarks(s: string): string {
+  return s.replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[^\p{L}]/gu, '');
+}
+
+/**
+ * Sépare la chaîne de transmission (isnad) du texte (matn), et le commentaire final de l'auteur.
+ * Heuristique prudente : en cas de doute, tout le texte est rendu comme matn.
+ */
+function splitArabic(text: string, bookKey: string): { isnad: string; matn: string; note: string } {
+  const whole = { isnad: '', matn: text, note: '' };
+  if (!text) return whole;
+
+  let body = text;
+  let note = '';
+  if (bookKey === 'tirmidhi') {
+    const m = TIRMIDHI_NOTE_RE.exec(body);
+    if (m && m.index > body.length * 0.3) {
+      note = body.slice(m.index).trim();
+      body = body.slice(0, m.index).trim();
+    }
+  } else if (bookKey === 'nawawi') {
+    const all = [...body.matchAll(RAWAHU_RE)];
+    const last = all[all.length - 1];
+    if (last && last.index !== undefined && last.index > body.length * 0.7) {
+      note = body.slice(last.index).trim();
+      body = body.slice(0, last.index).trim();
+    }
+  }
+
+  const prophet = PROPHET_RE.exec(body);
+  if (!prophet) return { isnad: '', matn: body, note };
+
+  // Recule sur 2 mots au plus quand ils ouvrent le matn (« أن النبي ﷺ… », « سمعت رسول الله ﷺ… »).
+  let start = prophet.index;
+  for (let k = 0; k < 2; k++) {
+    const before = body.slice(0, start).trimEnd();
+    const sp = before.lastIndexOf(' ');
+    const word = before.slice(sp + 1);
+    if (!MATN_OPENERS.has(stripMarks(word))) break;
+    start = sp + 1;
+  }
+  // Une virgule ou deux-points juste avant marque souvent la fin de l'isnad.
+  const windowStart = Math.max(0, start - 40);
+  const punct = Math.max(body.lastIndexOf('،', start - 1), body.lastIndexOf(',', start - 1), body.lastIndexOf(':', start - 1));
+  if (punct >= windowStart) start = punct + 1;
+
+  const isnad = body.slice(0, start).trim();
+  const matn = body.slice(start).trim();
+  if (isnad.length < 15 || isnad.length > body.length * 0.75 || matn.length < 10) return { isnad: '', matn: body, note };
+  return { isnad, matn, note };
+}
+
+/** Texte arabe composé comme une édition : isnad petit et atténué, matn en grand, commentaire en pied. */
+function ArabicText({ r, size = 30, lineHeight = 2.05 }: { r: VerifiedResult; size?: number; lineHeight?: number }) {
+  if (!r.arabicText) return null;
+  const { isnad, matn, note } = splitArabic(r.arabicText, r.bookKey);
+  return (
+    <div className="artext" lang="ar" dir="rtl">
+      {isnad && <p className="ar isnad">{isnad}</p>}
+      <p className="ar arbig matn" style={{ margin: 0, fontSize: `${size}px`, lineHeight, textAlign: 'right' }}>
+        {matn}
+      </p>
+      {note && <p className="ar isnad note">{note}</p>}
+    </div>
+  );
+}
+
+/* ───────── Références : regroupement et décompte ───────── */
+
+interface RefGroup {
+  key: string;
+  items: VerifiedResult[];
+}
+
+/** Un groupe par référence saisie (ou par résultat en recherche par mots-clés). */
+function groupResults(list: VerifiedResult[], mode: 'references' | 'keywords' | null): RefGroup[] {
+  const groups: RefGroup[] = [];
+  const byKey = new Map<string, RefGroup>();
+  list.forEach((r, i) => {
+    const key =
+      r.isFabricatedPhrase || mode === 'keywords'
+        ? `${r.bookKey}#${r.hadithNumber ?? r.queryRaw}#${i}`
+        : `${r.bookKey}|${r.requestedNumber}`;
+    const g = byKey.get(key);
+    if (g) g.items.push(r);
+    else {
+      const ng = { key, items: [r] };
+      byKey.set(key, ng);
+      groups.push(ng);
+    }
+  });
+  return groups;
+}
+
+function countGroups(groups: RefGroup[]) {
+  let ok = 0;
+  let amb = 0;
+  let miss = 0;
+  let fake = 0;
+  for (const g of groups) {
+    const first = g.items[0];
+    if (!first.found) miss++;
+    else if (first.isFabricatedPhrase || g.items.every((r) => r.gradeCategory === 'mawdu')) fake++;
+    else if (g.items.length > 1) amb++;
+    else ok++;
+  }
+  return { total: groups.length, ok, amb, miss, fake };
+}
+
+const ARABIC_RUN = /([؀-ۿݐ-ݿﭐ-﷿ﹰ-ﻼ]+(?:[\s،]+[؀-ۿݐ-ݿﭐ-﷿ﹰ-ﻼ]+)*)/;
+
+/** Texte latin contenant des formules arabes : chaque passage arabe est isolé dans un <bdi>. */
+function Bidi({ text }: { text: string }) {
+  const parts = text.split(ARABIC_RUN);
+  return (
+    <>
+      {parts.map((s, i) =>
+        i % 2 ? (
+          <bdi key={i} lang="ar" dir="rtl">
+            {s}
+          </bdi>
+        ) : (
+          s
+        )
+      )}
+    </>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+
+/** Début du texte (traduction de préférence) pour reconnaître un hadith d'un coup d'œil. */
+function incipit(r: VerifiedResult, words = 16): string {
+  const src = r.frenchText || r.englishText || splitArabic(r.arabicText || '', r.bookKey).matn;
+  const parts = src.replace(/\s+/g, ' ').trim().split(' ');
+  return parts.length > words ? `${parts.slice(0, words).join(' ')}…` : parts.join(' ');
+}
+
+const rowKey = (r: VerifiedResult) => `${r.bookKey}#${r.hadithNumber ?? r.requestedNumber}`;
+
 /** Nombre de mots gardés en fin de texte pour la recherche Dorar. */
 const DORAR_SNIPPET_WORDS = 9;
 
@@ -85,6 +235,29 @@ function getDorarUrl(arabicText?: string): string | null {
   return `https://www.dorar.net/hadith/search?q=${encodeURIComponent(snippet)}`;
 }
 
+const COPY_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 7.828a4 4 0 0 0 4 4c.932 0 1.398 0 1.765.152a2 2 0 0 1 1.083 1.082c.152.368.152.834.152 1.766V15c0 2.828 0 4.243-.879 5.122S15.828 21 13 21h-2c-2.828 0-4.242 0-5.121-.878C5 19.242 5 17.828 5 14.999v-4c0-2.808 0-4.212.674-5.221a4 4 0 0 1 1.103-1.104c.39-.26.837-.42 1.402-.518 1.538-.267 2.307-.401 2.99.09.073.053.165.13.23.193C12 5.028 12 5.961 12 7.828" />
+    <path d="M14 6.365c0-1.004 0-1.506.304-1.636s.666.219 1.39.915l2.792 2.688c.316.304.501.701.507 1.14.003.186-.147.356-.334.356H16l-.204-.011A2 2 0 0 1 14 7.827z" />
+  </svg>
+);
+
+const EDITIONS_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M7 13c.552 0 1.036.023 1.454.058 1.364.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.363-1.124 2.374-2.488 2.488C8.036 20.977 7.552 21 7 21s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.125-2.488-2.488A17 17 0 0 1 3 17c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C5.964 13.023 6.448 13 7 13M17 13c.552 0 1.036.023 1.454.058 1.363.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.363-1.125 2.374-2.488 2.488-.418.035-.902.058-1.454.058s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.125-2.488-2.488A18 18 0 0 1 13 17c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488.418-.035.902-.058 1.454-.058M7 3c.552 0 1.036.023 1.454.058 1.364.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.364-1.124 2.374-2.488 2.488C8.036 10.977 7.552 11 7 11s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.124-2.488-2.488A17 17 0 0 1 3 7c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C5.964 3.023 6.448 3 7 3M17 3c.552 0 1.036.023 1.454.058 1.363.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.364-1.125 2.374-2.488 2.488-.418.035-.902.058-1.454.058s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.124-2.488-2.488A18 18 0 0 1 13 7c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C15.964 3.023 16.448 3 17 3" />
+  </svg>
+);
+
+const BOOK_ICON = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path
+      fillRule="evenodd"
+      d="M12 3c1.483 0 2.748.073 3.805.179 2.723.274 4.743 2.293 5.017 5.015C20.928 9.251 21 10.517 21 12s-.072 2.748-.178 3.805c-.274 2.723-2.294 4.743-5.017 5.016a38 38 0 0 1-3.805.18c-1.483 0-2.749-.073-3.805-.18-2.723-.274-4.742-2.293-5.016-5.016A38 38 0 0 1 3 12c0-1.483.073-2.749.179-3.806.274-2.722 2.293-4.741 5.016-5.015A38 38 0 0 1 12 3m-.5 4a1 1 0 1 0 0 2h2.086l-6.793 6.793a1 1 0 1 0 1.414 1.414L15 10.414V13a1 1 0 1 0 2 0V8a1 1 0 0 0-1-1z"
+      clipRule="evenodd"
+    />
+  </svg>
+);
+
 const EXTERNAL_ICON = (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
@@ -94,7 +267,7 @@ const EXTERNAL_ICON = (
 /** Boutons de contre-vérification externe (Sunnah.com, Dorar.net), ouverts dans un nouvel onglet. */
 function ExternalCheckLinks({ r }: { r: VerifiedResult }) {
   const sunnah = getSunnahUrl(r.bookKey, r.hadithNumber);
-  const dorar = getDorarUrl(r.arabicText);
+  const dorar = getDorarUrl(r.arabicText ? splitArabic(r.arabicText, r.bookKey).matn : '');
   return (
     <>
       {sunnah && (
@@ -112,6 +285,9 @@ function ExternalCheckLinks({ r }: { r: VerifiedResult }) {
     </>
   );
 }
+
+/** Taille d'une page de la Bibliothèque (identique à LIBRARY_PAGE côté serveur). */
+const LIB_PAGE = 60;
 
 const MOBILE_QUERY = '(max-width: 720px)';
 
@@ -141,6 +317,8 @@ interface HistoryEntry {
   total: number;
   found: number;
   fake: number;
+  /** Références dont le numéro renvoie plusieurs hadiths selon l'édition. */
+  ambiguous?: number;
 }
 
 const EXAMPLES = [
@@ -184,6 +362,65 @@ const GRADE_INFO: Record<GradeCategory, { label: string; fr: string; tip: string
   },
 };
 
+/** Icône propre à chaque jugement : jamais de coche sur un hadith faible ou inventé. */
+function GradeIcon({ cat, size = 15 }: { cat: GradeCategory; size?: number }) {
+  if (cat === 'daif') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path
+          fillRule="evenodd"
+          d="M10.946 3.121a2.5 2.5 0 0 1 2.108 0c.768.357 1.342 1.453 2.49 3.644l4.388 8.378c1.013 1.934 1.52 2.902 1.414 3.69a2.5 2.5 0 0 1-1.033 1.707c-.649.46-1.74.46-3.924.46H7.611c-2.183 0-3.275 0-3.924-.46a2.5 2.5 0 0 1-1.033-1.707c-.106-.788.401-1.756 1.414-3.69l4.389-8.378c1.147-2.191 1.721-3.287 2.489-3.644M12 15.869a1.566 1.566 0 1 0 0 3.132 1.566 1.566 0 0 0 0-3.132M12 7a1.968 1.968 0 0 0-1.893 2.509l1.227 4.295a.693.693 0 0 0 1.33 0l1.227-4.295A1.967 1.967 0 0 0 12.001 7"
+          clipRule="evenodd"
+        />
+      </svg>
+    );
+  }
+  if (cat === 'mawdu') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path
+          fillRule="evenodd"
+          d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18m3.207 5.793a1 1 0 0 0-1.414 0L12 10.586l-1.793-1.793a1 1 0 1 0-1.414 1.414L10.586 12l-1.793 1.793a1 1 0 1 0 1.414 1.414L12 13.414l1.793 1.793a1 1 0 0 0 1.414-1.414L13.414 12l1.793-1.793a1 1 0 0 0 0-1.414"
+          clipRule="evenodd"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M18.953 3.992a2.05 2.05 0 0 1 1.496.447c.428.342.705.834.764 1.36a1.9 1.9 0 0 1-.451 1.45l-.5.585-8.991 10.519-.5.585c-.251.292-.614.474-1.003.511a1.5 1.5 0 0 1-.745-.118 1.4 1.4 0 0 1-.484-.27l-.258-.222-4.637-4.002-.258-.223a1.79 1.79 0 0 1-.639-1.362c0-.53.236-1.063.639-1.466s.936-.638 1.466-.637c.53-.001 1.015.234 1.362.637l.223.258 3.077 3.566 7.664-10.244.46-.615a1.9 1.9 0 0 1 1.315-.759" />
+    </svg>
+  );
+}
+
+/** Qui porte le jugement : toujours affiché, sur toutes les tailles d'écran. */
+function judgeLine(r: VerifiedResult): string {
+  if (/consensus/i.test(r.judgeName)) return 'Recueil sahih : authenticité admise par consensus';
+  return `Jugement : ${r.judgeName}`;
+}
+
+/** Badge de jugement + savant qui l'a prononcé, avec l'explication de la catégorie. */
+function Verdict({ r, compact = false }: { r: VerifiedResult; compact?: boolean }) {
+  const g = GRADE_INFO[r.gradeCategory];
+  return (
+    <div className="verdict">
+      <span className="tipwrap">
+        <button className={`g g-${r.gradeCategory}`}>
+          <GradeIcon cat={r.gradeCategory} />
+          {compact ? g.label : `${g.label} (${g.fr})`}
+        </button>
+        <span className="tip" role="tooltip">
+          <strong>
+            {g.label} — {g.fr}.
+          </strong>{' '}
+          {g.tip}
+        </span>
+      </span>
+      <span className="judge">{judgeLine(r)}</span>
+    </div>
+  );
+}
+
 /**
  * Mobile : quand le clavier virtuel s'ouvre, remonte le bloc de recherche en haut de l'écran
  * pour que le texte saisi ET le bouton d'action restent visibles au-dessus du clavier.
@@ -204,19 +441,26 @@ export default function TakhrijApp() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<VerifiedResult[]>([]);
   const [searchMode, setSearchMode] = useState<'references' | 'keywords' | null>(null);
-  const [ambiguous, setAmbiguous] = useState<AmbiguousRef[]>([]);
+  const [openRows, setOpenRows] = useState<Set<string>>(new Set());
+  const summaryRef = useRef<HTMLElement | null>(null);
+  const [resultsToken, setResultsToken] = useState(0);
 
   const [books, setBooks] = useState<LibraryBookInfo[]>([]);
   const [libCol, setLibCol] = useState<string | null>(null);
   const [libChap, setLibChap] = useState<number | null>(null);
   const [libItems, setLibItems] = useState<VerifiedResult[]>([]);
   const [libLoading, setLibLoading] = useState(false);
+  const [libTotal, setLibTotal] = useState(0);
+  const [libOffset, setLibOffset] = useState(0);
+  const [libMore, setLibMore] = useState<'prev' | 'next' | null>(null);
+  /** Hadith à amener à l'écran une fois le chapitre chargé (« Ouvrir dans le livre »). */
+  const pendingScroll = useRef<number | null>(null);
   const [libQuery, setLibQuery] = useState('');
   const [libFilter, setLibFilter] = useState<'all' | 'sahih' | 'sh' | 'nodaif'>('all');
   const [hlNum, setHlNum] = useState<number | null>(null);
 
   const [cmpItem, setCmpItem] = useState<VerifiedResult | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -232,6 +476,26 @@ export default function TakhrijApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
+  // Après une vérification : amène le résumé en haut de l'écran et y place le focus
+  // (sur mobile, cela ferme aussi le clavier et évite de chercher les résultats sous les exemples).
+  useEffect(() => {
+    if (!resultsToken) return;
+    const el = summaryRef.current;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }, [resultsToken]);
+
+  function toggleRow(key: string) {
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   function goTab(next: 'verif' | 'lib' | 'hist') {
     if (next === 'lib') setLibCol(null);
     setTab(next);
@@ -239,9 +503,9 @@ export default function TakhrijApp() {
     window.scrollTo({ top: 0 });
   }
 
-  function showToast(msg: string) {
+  function showToast(msg: string, kind: 'ok' | 'error' = 'ok') {
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToastMsg(msg);
+    setToastMsg({ text: msg, kind });
     toastTimer.current = setTimeout(() => setToastMsg(null), 2600);
   }
 
@@ -277,7 +541,7 @@ export default function TakhrijApp() {
   async function runVerify(qInput?: string, saveToHistory = true) {
     const q = (qInput ?? query).trim();
     if (!q) {
-      showToast('Collez une référence ou un texte à vérifier');
+      showToast('Collez une référence ou un texte à vérifier', 'error');
       return;
     }
 
@@ -294,44 +558,22 @@ export default function TakhrijApp() {
         body: JSON.stringify({ query: q }),
       });
       const data = await res.json();
-      let list: VerifiedResult[] = data.results || [];
-
-      if (/chine/i.test(q) && !list.some((r) => r.isFabricatedPhrase)) {
-        list = [
-          ...list,
-          {
-            queryRaw: 'Phrase « Chine »',
-            bookKey: 'hors',
-            bookTitle: 'Hadith non attesté',
-            bookShort: 'Phrase « Chine »',
-            bookArabic: 'لا أصل له',
-            requestedNumber: '—',
-            found: true,
-            chapterTitle: 'Hors des recueils de référence',
-            arabicText: 'اطْلُبُوا الْعِلْمَ وَلَوْ بِالصِّينِ',
-            frenchText:
-              '« Recherchez la science, fût-ce en Chine. » Cette phrase circule comme hadith mais ne figure dans aucun des recueils authentiques ; ne la citez pas comme parole du Prophète ﷺ.',
-            gradeCategory: 'mawdu',
-            judgeName: 'Ibn al-Jawzi · Al-Albani (batil)',
-            isFabricatedPhrase: true,
-          },
-        ];
-      }
-
+      const list: VerifiedResult[] = data.results || [];
       setResults(list);
       setSearchMode(data.mode || 'references');
-      setAmbiguous(Array.isArray(data.ambiguous) ? data.ambiguous : []);
+      setOpenRows(new Set());
+      setResultsToken((n) => n + 1);
 
       if (saveToHistory) {
-        const foundCount = list.filter((r) => r.found && r.gradeCategory !== 'mawdu').length;
-        const fakeCount = list.filter((r) => r.gradeCategory === 'mawdu').length;
+        const c = countGroups(groupResults(list, data.mode || 'references'));
         const entry: HistoryEntry = {
           id: Date.now(),
           date: fmtNow(),
           query: q,
-          total: list.length,
-          found: foundCount,
-          fake: fakeCount,
+          total: c.total,
+          found: c.ok + c.amb,
+          fake: c.fake,
+          ambiguous: c.amb,
         };
         setHistory((prev) => {
           const next = [entry, ...prev].slice(0, 16);
@@ -344,7 +586,7 @@ export default function TakhrijApp() {
         });
       }
     } catch {
-      showToast('Erreur de connexion au moteur local');
+      showToast('Vérification impossible : le serveur ne répond pas. Réessayez.', 'error');
     } finally {
       setLoading(false);
     }
@@ -357,14 +599,23 @@ export default function TakhrijApp() {
     return `${mainText}\n\n${h.arabicText || ''}\n\n${src}${h.chapterTitle ? ' — ' + h.chapterTitle : ''}.\nAuthenticité : ${g.label} (${g.fr}) — Jugement : ${h.judgeName}.\nVérifié avec Takhrij.`;
   }
 
+  /** Texte copié pour une phrase inventée : une mise en garde, jamais une « citation vérifiée ». */
+  function formatWarning(h: VerifiedResult) {
+    const judges = (h.fabricatedJudges ?? []).map((j) => `— ${j.name} (${j.work}) : ${j.verdict}.`).join('\n');
+    return `${h.frenchText || ''}\n${h.arabicText || ''}\n\nCette phrase n’est pas un hadith authentique : elle ne figure dans aucun des recueils de référence et ne doit pas être attribuée au Prophète ﷺ.\n${judges}\n\nVérifié avec Takhrij.`;
+  }
+
   function handleCopy(h: VerifiedResult) {
-    const text = formatCitation(h);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard
-        .writeText(text)
-        .then(() => showToast('Citation vérifiée copiée dans le presse-papier'))
-        .catch(() => showToast('Impossible de copier automatiquement'));
+    const warning = !!h.isFabricatedPhrase;
+    const text = warning ? formatWarning(h) : formatCitation(h);
+    if (!navigator.clipboard?.writeText) {
+      showToast('Copie automatique indisponible dans ce navigateur', 'error');
+      return;
     }
+    navigator.clipboard
+      .writeText(text)
+      .then(() => showToast(warning ? 'Mise en garde copiée' : 'Citation vérifiée copiée'))
+      .catch(() => showToast('Copie impossible : autorisez l’accès au presse-papier', 'error'));
   }
 
   async function loadBookChapter(bookKey: string, chapterId: number, highlightHadithNum: number | null = null) {
@@ -373,15 +624,43 @@ export default function TakhrijApp() {
     setLibQuery('');
     setLibFilter('all');
     setHlNum(highlightHadithNum);
+    pendingScroll.current = highlightHadithNum;
     setLibLoading(true);
     try {
-      const res = await fetch(`/api/library?book=${encodeURIComponent(bookKey)}&chapter=${chapterId}`);
+      const around = highlightHadithNum !== null ? `&around=${highlightHadithNum}` : '';
+      const res = await fetch(`/api/library?book=${encodeURIComponent(bookKey)}&chapter=${chapterId}${around}`);
       const data = await res.json();
       setLibItems(data.hadiths || []);
+      setLibTotal(data.total ?? (data.hadiths || []).length);
+      setLibOffset(data.offset ?? 0);
     } catch {
       setLibItems([]);
+      setLibTotal(0);
+      setLibOffset(0);
+      showToast('Chapitre indisponible : le serveur ne répond pas. Réessayez.', 'error');
     } finally {
       setLibLoading(false);
+    }
+  }
+
+  /** Charge la page précédente ou suivante du chapitre ouvert, sans perdre la position de lecture. */
+  async function loadMoreLib(direction: 'prev' | 'next') {
+    if (!libCol || libChap === null || libMore) return;
+    const offset = direction === 'next' ? libOffset + libItems.length : Math.max(0, libOffset - LIB_PAGE);
+    const limit = direction === 'next' ? LIB_PAGE : libOffset - offset;
+    if (limit <= 0) return;
+    setLibMore(direction);
+    try {
+      const res = await fetch(`/api/library?book=${encodeURIComponent(libCol)}&chapter=${libChap}&offset=${offset}&limit=${limit}`);
+      const data = await res.json();
+      const page: VerifiedResult[] = data.hadiths || [];
+      setLibItems((prev) => (direction === 'next' ? [...prev, ...page] : [...page, ...prev]));
+      if (direction === 'prev') setLibOffset(offset);
+      if (typeof data.total === 'number') setLibTotal(data.total);
+    } catch {
+      showToast('Chargement impossible : le serveur ne répond pas. Réessayez.', 'error');
+    } finally {
+      setLibMore(null);
     }
   }
 
@@ -405,15 +684,100 @@ export default function TakhrijApp() {
       .replace(/[’‘']/g, '');
   }
 
-  const nFound = results.filter((r) => r.found && r.gradeCategory !== 'mawdu').length;
-  const nMiss = results.filter((r) => !r.found).length;
-  const nFake = results.filter((r) => r.gradeCategory === 'mawdu').length;
+  const groups = groupResults(results, searchMode);
+  const counts = countGroups(groups);
+  const summaryTitle =
+    searchMode === 'keywords'
+      ? [
+          counts.total - counts.fake > 0 &&
+            `${counts.total - counts.fake} ${plural(counts.total - counts.fake, 'résultat', 'résultats')} par mots-clés`,
+          counts.fake > 0 && `${counts.fake} ${plural(counts.fake, 'phrase non attestée', 'phrases non attestées')}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : `${counts.total} ${plural(counts.total, 'référence', 'références')}`;
+  const summaryLabel =
+    searchMode === 'keywords'
+      ? ''
+      : [
+          counts.ok > 0 && `${counts.ok} ${plural(counts.ok, 'confirmée', 'confirmées')}`,
+          counts.amb > 0 && `${counts.amb} ${plural(counts.amb, 'ambiguë', 'ambiguës')}`,
+          counts.miss > 0 && `${counts.miss} ${plural(counts.miss, 'introuvable', 'introuvables')}`,
+          counts.fake > 0 && `${counts.fake} non ${plural(counts.fake, 'attestée', 'attestées')}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
-  let summaryLabel = `${nFound}/${results.length} confirmée${nFound > 1 ? 's' : ''}`;
-  if (nMiss) summaryLabel += ` · ${nMiss} introuvable${nMiss > 1 ? 's' : ''}`;
-  if (nFake) summaryLabel += ` · ${nFake} inventé${nFake > 1 ? 's' : ''}`;
+  /** Corps d'un hadith trouvé : en-tête, texte arabe, traduction, actions. */
+  const renderHadith = (r: VerifiedResult) => {
+    const edBadgeText = numberingBadge(r, searchMode);
+    const viaArabic = r.matchedBy === 'arabicnumber' && searchMode !== 'keywords';
+    return (
+      <>
+        <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, flex: '1 1 320px' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' }}>
+              <h2 className="serif h2" style={{ margin: 0, fontSize: '26px', fontWeight: 600, letterSpacing: '-0.01em' }}>
+                {r.bookTitle}
+              </h2>
+              <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--gold)' }}>n° {r.hadithNumber ?? r.requestedNumber}</span>
+            </div>
+
+            {r.chapterTitle && <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>Livre : {r.chapterTitle}</p>}
+
+            <span className={`numbadge ${viaArabic ? 'via-ar' : ''}`}>
+              <span className="d-only">{edBadgeText}</span>
+              <span className="m-only">{numberingBadgeShort(r, searchMode)}</span>
+            </span>
+          </div>
+
+          <Verdict r={r} />
+        </header>
+
+        <ArabicText r={r} />
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--border)', paddingTop: '18px' }}>
+          {r.frenchText ? (
+            <p className="serif frtxt" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
+              <Bidi text={r.frenchText} />
+            </p>
+          ) : r.englishText ? (
+            <>
+              <span style={{ fontSize: '13px', color: 'var(--gold)', fontWeight: 600 }}>
+                <span className="d-only">Traduction française non disponible pour ce recueil · Texte anglais officiel :</span>
+                <span className="m-only">Traduction anglaise</span>
+              </span>
+              <p className="serif frtxt" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
+                <Bidi text={r.englishText} />
+              </p>
+            </>
+          ) : null}
+        </div>
+
+        <footer className="acts" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
+          <button className="btn" onClick={() => handleCopy(r)}>
+            {COPY_ICON}
+            <span className="d-only">Copier la citation vérifiée</span>
+            <span className="m-only">Copier</span>
+          </button>
+          <button className="btn" onClick={() => setCmpItem(r)}>
+            {EDITIONS_ICON}
+            <span className="d-only">Comparer les éditions</span>
+            <span className="m-only">Éditions</span>
+          </button>
+          <button className="btn" onClick={() => openInBookFromResult(r)}>
+            {BOOK_ICON}
+            <span className="d-only">Ouvrir dans le livre</span>
+            <span className="m-only">Livre</span>
+          </button>
+          <ExternalCheckLinks r={r} />
+        </footer>
+      </>
+    );
+  };
 
   const currentBook = books.find((b) => b.key === libCol) || null;
+  const libFiltering = libFilter !== 'all' || libQuery.trim() !== '';
   const filteredLibItems = libItems.filter((h) => {
     if (libFilter === 'sahih' && h.gradeCategory !== 'sahih') return false;
     if (libFilter === 'sh' && h.gradeCategory !== 'sahih' && h.gradeCategory !== 'hasan') return false;
@@ -427,6 +791,18 @@ export default function TakhrijApp() {
     }
     return true;
   });
+
+  // « Ouvrir dans le livre » : amène le hadith visé à l'écran et y place le focus.
+  useEffect(() => {
+    const target = pendingScroll.current;
+    if (target === null || libLoading) return;
+    const el = document.querySelector<HTMLElement>(`[data-hnum="${target}"]`);
+    if (!el) return;
+    pendingScroll.current = null;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }, [libItems, libLoading, tab]);
 
   useEffect(() => {
     if (tab !== 'lib' || libChap === null) return;
@@ -602,9 +978,6 @@ export default function TakhrijApp() {
       {tab === 'verif' && (
         <main className="pg" style={{ maxWidth: '920px', margin: '0 auto', padding: '48px 24px 96px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <p className="d-only" style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
-              Vérification multi-sources
-            </p>
             <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.02em' }}>
               <span className="d-only">Collez une référence, ou tout un texte.{' '}<br />Takhrij retrouve chaque source.</span>
               <span className="m-only">Vérifiez un hadith</span>
@@ -652,7 +1025,7 @@ export default function TakhrijApp() {
                     setRanQuery('');
                     setResults([]);
                     setSearchMode(null);
-                    setAmbiguous([]);
+                    setOpenRows(new Set());
                   }}
                 >
                   Effacer
@@ -697,96 +1070,72 @@ export default function TakhrijApp() {
 
           {results.length > 0 && !loading && (
             <section
+              ref={summaryRef}
+              tabIndex={-1}
               aria-live="polite"
+              className="results-anchor"
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
                 gap: '10px',
                 alignItems: 'center',
                 padding: '14px 16px',
-                borderRadius: '12px',
+                borderRadius: '14px',
                 background: 'var(--subtle)',
                 border: '1px solid var(--border)',
               }}
             >
-              <strong style={{ fontSize: '14px' }}>
-                {searchMode === 'keywords'
-                  ? `${results.length} résultat${results.length > 1 ? 's' : ''} par mots-clés`
-                  : `${results.length} source${results.length > 1 ? 's' : ''} détectée${results.length > 1 ? 's' : ''}`}
-              </strong>
-              <span className="d-only" style={{ color: 'var(--faint)' }}>·</span>
-              {results.map((r, i) => {
-                const detCls = r.found ? (r.gradeCategory === 'mawdu' ? 'fake' : 'ok') : 'bad';
-                return (
-                  <span key={i} className={`det d-only ${detCls}`}>
-                    {r.isFabricatedPhrase
-                      ? r.bookShort
-                      : `${r.bookShort} #${r.requestedNumber}${
-                          r.found && r.hadithNumber !== undefined && r.hadithNumber !== r.requestedNumber ? ` → n° ${r.hadithNumber}` : ''
-                        }`}
-                  </span>
-                );
-              })}
-              <span className="sumlbl" style={{ marginLeft: 'auto', fontSize: '13px', color: 'var(--muted)' }}>{summaryLabel}</span>
-              {ambiguous.length > 0 && (
-                <p
-                  role="note"
-                  style={{
-                    flexBasis: '100%',
-                    margin: '4px 0 0',
-                    display: 'flex',
-                    gap: '8px',
-                    alignItems: 'flex-start',
-                    padding: '10px 12px',
-                    borderRadius: '10px',
-                    background: 'var(--hasan-bg)',
-                    color: 'var(--hasan)',
-                    fontSize: '13px',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flex: 'none', marginTop: '2px' }}>
-                    <path
-                      fillRule="evenodd"
-                      d="M12 3c1.483 0 2.748.073 3.805.179 2.723.274 4.743 2.293 5.017 5.015C20.928 9.251 21 10.517 21 12s-.072 2.748-.178 3.805c-.274 2.723-2.294 4.743-5.017 5.016a38 38 0 0 1-3.805.18c-1.483 0-2.749-.073-3.805-.18-2.723-.274-4.742-2.293-5.016-5.016A38 38 0 0 1 3 12c0-1.483.073-2.749.179-3.806.274-2.722 2.293-4.741 5.016-5.015A38 38 0 0 1 12 3m0 8a1 1 0 0 0-1 1v5a1 1 0 1 0 2 0v-5a1 1 0 0 0-1-1m0-4a1 1 0 1 0 0 2 1 1 0 0 0 0-2"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  <span className="m-only">
-                    {ambiguous.map((a) => `${a.bookShort} n° ${a.requestedNumber} : ${a.count} hadiths selon l’édition.`).join(' ')} Vérifiez l’édition citée.
-                  </span>
-                  <span className="d-only">
-                    {ambiguous.map((a, i) => (
-                      <span key={`${a.bookKey}-${a.requestedNumber}`}>
-                        {i > 0 && ' '}
-                        <strong>
-                          {a.bookShort} n° {a.requestedNumber}
-                        </strong>{' '}
-                        renvoie {a.count} hadiths différents selon l’édition (n° {a.hadithNumbers.join(', ')} en index international).
-                      </span>
-                    ))}{' '}
-                    L’index international (Darussalam / Sunnah.com) et la numérotation arabe (Fuad ‘Abd al-Baqi) ne coïncident pas : vérifiez l’édition citée.
-                  </span>
-                </p>
+              <strong style={{ fontSize: '15px' }}>{summaryTitle}</strong>
+              {searchMode !== 'keywords' &&
+                groups.map((g) => {
+                  const first = g.items[0];
+                  const cls = !first.found ? 'bad' : first.isFabricatedPhrase || first.gradeCategory === 'mawdu' ? 'fake' : g.items.length > 1 ? '' : 'ok';
+                  return (
+                    <span key={g.key} className={`det d-only ${cls}`}>
+                      {first.isFabricatedPhrase
+                        ? 'Phrase non attestée'
+                        : `${first.bookShort} n° ${first.requestedNumber}${g.items.length > 1 ? ` · ${g.items.length} possibles` : ''}`}
+                    </span>
+                  );
+                })}
+              {summaryLabel && (
+                <span className="sumlbl" style={{ marginLeft: 'auto', fontSize: '14px', color: 'var(--muted)' }}>
+                  {summaryLabel}
+                </span>
               )}
             </section>
           )}
 
           {ranQuery && results.length === 0 && !loading && (
-            <div className="card" style={{ padding: '28px', textAlign: 'center', color: 'var(--muted)' }}>
-              Aucune référence détectée. Indiquez un recueil suivi d’un numéro, par exemple « Sahih Muslim (n° 738) ».
-            </div>
+            <section ref={summaryRef} tabIndex={-1} className="card pad results-anchor" aria-live="polite" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <h2 className="serif" style={{ margin: 0, fontSize: '22px', fontWeight: 600 }}>
+                Texte non retrouvé dans les 7 recueils
+              </h2>
+              <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '62ch' }}>
+                Takhrij n’a trouvé ni référence (recueil et numéro) ni ce passage dans sa base. Cela ne prouve pas qu’il soit inventé : la base couvre 7 recueils, et la recherche par texte suit la formulation des traductions.
+              </p>
+              <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '62ch' }}>
+                Pour une référence, indiquez le recueil et le numéro, par exemple « Sahih Muslim 738 ».
+              </p>
+              {getDorarUrl(ranQuery) && (
+                <div className="acts" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', marginTop: '4px' }}>
+                  <a className="btn" href={getDorarUrl(ranQuery) ?? undefined} target="_blank" rel="noopener noreferrer">
+                    {EXTERNAL_ICON}
+                    Rechercher sur Dorar.net
+                  </a>
+                  <span style={{ fontSize: '13px', color: 'var(--faint)' }}>Dorar cherche dans les textes arabes : collez de préférence le texte arabe.</span>
+                </div>
+              )}
+            </section>
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {results.map((r, idx) => {
+            {groups.map((g) => {
+              const r = g.items[0];
+
               if (!r.found) {
                 return (
-                  <article
-                    key={idx}
-                    className="card pad"
-                    style={{ padding: '24px 28px', display: 'flex', gap: '16px', alignItems: 'flex-start', borderStyle: 'dashed' }}
-                  >
+                  <article key={g.key} className="card pad" style={{ padding: '24px 28px', display: 'flex', gap: '16px', alignItems: 'flex-start', borderStyle: 'dashed' }}>
                     <span
                       style={{
                         flex: 'none',
@@ -796,19 +1145,13 @@ export default function TakhrijApp() {
                         borderRadius: '10px',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: 'var(--daif-bg)',
-                        color: 'var(--daif)',
+                        background: 'var(--subtle)',
+                        color: 'var(--muted)',
                       }}
                     >
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path
-                          fillRule="evenodd"
-                          d="M10.946 3.121a2.5 2.5 0 0 1 2.108 0c.768.357 1.342 1.453 2.49 3.644l4.388 8.378c1.013 1.934 1.52 2.902 1.414 3.69a2.5 2.5 0 0 1-1.033 1.707c-.649.46-1.74.46-3.924.46H7.611c-2.183 0-3.275 0-3.924-.46a2.5 2.5 0 0 1-1.033-1.707c-.106-.788.401-1.756 1.414-3.69l4.389-8.378c1.147-2.191 1.721-3.287 2.489-3.644M12 15.869a1.566 1.566 0 1 0 0 3.132 1.566 1.566 0 0 0 0-3.132M12 7a1.968 1.968 0 0 0-1.893 2.509l1.227 4.295a.693.693 0 0 0 1.33 0l1.227-4.295A1.967 1.967 0 0 0 12.001 7"
-                          clipRule="evenodd"
-                        />
-                      </svg>
+                      <GradeIcon cat="daif" size={20} />
                     </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
                       <h2 className="serif" style={{ margin: 0, fontSize: '22px', fontWeight: 600 }}>
                         {r.bookTitle} · n° {r.requestedNumber} — introuvable
                       </h2>
@@ -822,12 +1165,7 @@ export default function TakhrijApp() {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
                           <span style={{ fontSize: '13px', color: 'var(--faint)' }}>Proches :</span>
                           {r.nearbyNumbers.map((num) => (
-                            <button
-                              key={num}
-                              className="btn"
-                              style={{ minHeight: '32px', padding: '0 10px', fontSize: '13px' }}
-                              onClick={() => runVerify(`${r.bookTitle} ${num}`)}
-                            >
+                            <button key={num} className="btn" style={{ minHeight: '32px', padding: '0 10px', fontSize: '13px' }} onClick={() => runVerify(`${r.bookTitle} ${num}`)}>
                               n° {num}
                             </button>
                           ))}
@@ -838,130 +1176,98 @@ export default function TakhrijApp() {
                 );
               }
 
-              const gInfo = GRADE_INFO[r.gradeCategory];
-              const edBadgeText = numberingBadge(r, searchMode);
-              const viaArabic = r.matchedBy === 'arabicnumber' && searchMode !== 'keywords';
+              if (r.isFabricatedPhrase) {
+                return (
+                  <article key={g.key} className="card warncard">
+                    <header className="warnhead">
+                      <GradeIcon cat="mawdu" size={22} />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <h2 className="serif" style={{ margin: 0, fontSize: '26px', fontWeight: 600, letterSpacing: '-0.01em' }}>
+                          Hadith non attesté
+                        </h2>
+                        <p style={{ margin: 0, fontWeight: 500 }}>Ne pas attribuer cette phrase au Prophète ﷺ.</p>
+                      </div>
+                    </header>
+                    <div className="pad" style={{ padding: '24px 28px 28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                      <ArabicText r={r} />
+                      <p className="serif frtxt" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
+                        <Bidi text={r.frenchText || ''} />
+                      </p>
+                      <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '62ch' }}>
+                        Cette phrase circule comme hadith mais ne figure dans aucun des recueils de référence.
+                      </p>
+                      <dl className="judges">
+                        {(r.fabricatedJudges ?? []).map((j) => (
+                          <div key={j.name}>
+                            <dt>{j.name}</dt>
+                            <dd>
+                              {j.verdict} — <cite>{j.work}</cite>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <footer className="acts" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
+                        <button className="btn" onClick={() => handleCopy(r)}>
+                          {COPY_ICON}
+                          Copier la mise en garde
+                        </button>
+                        <ExternalCheckLinks r={r} />
+                      </footer>
+                    </div>
+                  </article>
+                );
+              }
+
+              if (g.items.length > 1) {
+                const headId = `concord-${g.key.replace(/[^a-z0-9]/gi, '-')}`;
+                return (
+                  <section key={g.key} className="card concord" aria-labelledby={headId}>
+                    <header className="concord-head pad">
+                      <h2 id={headId} className="serif" style={{ margin: 0, fontSize: '22px', fontWeight: 600 }}>
+                        {r.bookTitle} n° {r.requestedNumber} : {g.items.length} hadiths possibles
+                      </h2>
+                      <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '64ch' }}>
+                        Ce numéro ne désigne pas le même hadith selon l’édition. Repérez l’édition citée par votre source, puis ouvrez la ligne correspondante.
+                      </p>
+                    </header>
+                    <ul className="concord-list">
+                      {g.items.map((it) => {
+                        const k = rowKey(it);
+                        const open = openRows.has(k);
+                        const viaAr = it.matchedBy === 'arabicnumber';
+                        const bodyId = `row-${k.replace(/[^a-z0-9]/gi, '-')}`;
+                        return (
+                          <li key={k}>
+                            <button className="concord-row" aria-expanded={open} aria-controls={bodyId} onClick={() => toggleRow(k)}>
+                              <span className="concord-ed">
+                                <small>{viaAr ? 'Fuad ‘Abd al-Baqi · numérotation arabe' : 'Darussalam · Sunnah.com · numérotation internationale'}</small>
+                                <span className={`concord-num ${viaAr ? 'via-ar' : ''}`}>n° {viaAr ? String(it.arabicNumber) : it.hadithNumber}</span>
+                                {viaAr && <small>index international n° {it.hadithNumber}</small>}
+                              </span>
+                              <span className="concord-inc">
+                                <span><Bidi text={incipit(it)} /></span>
+                                {it.chapterTitle && <small>Livre : {it.chapterTitle}</small>}
+                              </span>
+                              <svg className="concord-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M6 9l6 6 6-6" />
+                              </svg>
+                            </button>
+                            {open && (
+                              <div id={bodyId} className="concord-body pad">
+                                {renderHadith(it)}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              }
 
               return (
-                <article key={idx} className="card pad" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, flex: '1 1 320px' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' }}>
-                        <h2 className="serif h2" style={{ margin: 0, fontSize: '26px', fontWeight: 600, letterSpacing: '-0.01em' }}>
-                          {r.bookTitle}
-                        </h2>
-                        <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--gold)' }}>
-                          n° {r.hadithNumber ?? r.requestedNumber}
-                        </span>
-                      </div>
-
-                      {r.chapterTitle && (
-                        <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
-                          Livre : {r.chapterTitle}
-                        </p>
-                      )}
-
-                      {!r.isFabricatedPhrase && (
-                        <span
-                          className="numbadge"
-                          style={{
-                            alignSelf: 'flex-start',
-                            maxWidth: '100%',
-                            marginTop: '4px',
-                            fontSize: '12px',
-                            fontWeight: 500,
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            border: viaArabic ? '1px solid var(--gold)' : '1px dashed var(--border)',
-                            color: viaArabic ? 'var(--gold)' : 'var(--muted)',
-                          }}
-                        >
-                          <span className="d-only">
-                            {edBadgeText}
-                            {(r.matchCount ?? 1) > 1 && searchMode !== 'keywords' && ` · ${r.matchCount} correspondances pour n° ${r.requestedNumber}`}
-                          </span>
-                          <span className="m-only">{numberingBadgeShort(r, searchMode)}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <span className="tipwrap">
-                      <button className={`g g-${r.gradeCategory}`} aria-label={`Authenticité : ${gInfo.label}`}>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <path d="M18.953 3.992a2.05 2.05 0 0 1 1.496.447c.428.342.705.834.764 1.36a1.9 1.9 0 0 1-.451 1.45l-.5.585-8.991 10.519-.5.585c-.251.292-.614.474-1.003.511a1.5 1.5 0 0 1-.745-.118 1.4 1.4 0 0 1-.484-.27l-.258-.222-4.637-4.002-.258-.223a1.79 1.79 0 0 1-.639-1.362c0-.53.236-1.063.639-1.466s.936-.638 1.466-.637c.53-.001 1.015.234 1.362.637l.223.258 3.077 3.566 7.664-10.244.46-.615a1.9 1.9 0 0 1 1.315-.759" />
-                        </svg>
-                        {gInfo.label} ({gInfo.fr}){' '}
-                        <span className="d-only" style={{ fontWeight: 500, opacity: 0.85 }}>— Jugement : {r.judgeName}</span>
-                      </button>
-                      <span className="tip" role="tooltip">
-                        <strong>
-                          {gInfo.label} — {gInfo.fr}.
-                        </strong>{' '}
-                        {gInfo.tip}
-                      </span>
-                    </span>
-                  </header>
-
-                  {r.arabicText && (
-                    <p className="ar arbig" lang="ar" dir="rtl" style={{ margin: 0, fontSize: '30px', lineHeight: 2.05, textAlign: 'right', padding: '8px 0 4px' }}>
-                      {r.arabicText}
-                    </p>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--border)', paddingTop: '18px' }}>
-                    {r.frenchText ? (
-                      <p className="serif frtxt" style={{ margin: 0, fontSize: '19px', lineHeight: 1.7 }}>
-                        {r.frenchText}
-                      </p>
-                    ) : r.englishText ? (
-                      <>
-                        <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 600 }}>
-                          <span className="d-only">Traduction française non disponible pour ce recueil · Texte anglais officiel :</span>
-                          <span className="m-only">Traduction anglaise</span>
-                        </span>
-                        <p className="serif frtxt" style={{ margin: 0, fontSize: '18px', lineHeight: 1.7 }}>
-                          {r.englishText}
-                        </p>
-                      </>
-                    ) : null}
-                  </div>
-
-                  <footer className="acts" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
-                    <button className="btn" onClick={() => handleCopy(r)}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M12 7.828a4 4 0 0 0 4 4c.932 0 1.398 0 1.765.152a2 2 0 0 1 1.083 1.082c.152.368.152.834.152 1.766V15c0 2.828 0 4.243-.879 5.122S15.828 21 13 21h-2c-2.828 0-4.242 0-5.121-.878C5 19.242 5 17.828 5 14.999v-4c0-2.808 0-4.212.674-5.221a4 4 0 0 1 1.103-1.104c.39-.26.837-.42 1.402-.518 1.538-.267 2.307-.401 2.99.09.073.053.165.13.23.193C12 5.028 12 5.961 12 7.828" />
-                        <path d="M14 6.365c0-1.004 0-1.506.304-1.636s.666.219 1.39.915l2.792 2.688c.316.304.501.701.507 1.14.003.186-.147.356-.334.356H16l-.204-.011A2 2 0 0 1 14 7.827z" />
-                      </svg>
-                      <span className="d-only">Copier la citation vérifiée</span>
-                      <span className="m-only">Copier</span>
-                    </button>
-
-                    {!r.isFabricatedPhrase && (
-                      <>
-                        <button className="btn" onClick={() => setCmpItem(r)}>
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path d="M7 13c.552 0 1.036.023 1.454.058 1.364.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.363-1.124 2.374-2.488 2.488C8.036 20.977 7.552 21 7 21s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.125-2.488-2.488A17 17 0 0 1 3 17c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C5.964 13.023 6.448 13 7 13M17 13c.552 0 1.036.023 1.454.058 1.363.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.363-1.125 2.374-2.488 2.488-.418.035-.902.058-1.454.058s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.125-2.488-2.488A18 18 0 0 1 13 17c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488.418-.035.902-.058 1.454-.058M7 3c.552 0 1.036.023 1.454.058 1.364.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.364-1.124 2.374-2.488 2.488C8.036 10.977 7.552 11 7 11s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.124-2.488-2.488A17 17 0 0 1 3 7c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C5.964 3.023 6.448 3 7 3M17 3c.552 0 1.036.023 1.454.058 1.363.114 2.374 1.124 2.488 2.488.035.418.058.902.058 1.454s-.023 1.036-.058 1.454c-.114 1.364-1.125 2.374-2.488 2.488-.418.035-.902.058-1.454.058s-1.036-.023-1.454-.058c-1.364-.114-2.374-1.124-2.488-2.488A18 18 0 0 1 13 7c0-.552.023-1.036.058-1.454.114-1.364 1.124-2.374 2.488-2.488C15.964 3.023 16.448 3 17 3" />
-                          </svg>
-                          <span className="d-only">Comparer les éditions</span>
-                          <span className="m-only">Éditions</span>
-                        </button>
-
-                        <button className="btn" onClick={() => openInBookFromResult(r)}>
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path
-                              fillRule="evenodd"
-                              d="M12 3c1.483 0 2.748.073 3.805.179 2.723.274 4.743 2.293 5.017 5.015C20.928 9.251 21 10.517 21 12s-.072 2.748-.178 3.805c-.274 2.723-2.294 4.743-5.017 5.016a38 38 0 0 1-3.805.18c-1.483 0-2.749-.073-3.805-.18-2.723-.274-4.742-2.293-5.016-5.016A38 38 0 0 1 3 12c0-1.483.073-2.749.179-3.806.274-2.722 2.293-4.741 5.016-5.015A38 38 0 0 1 12 3m-.5 4a1 1 0 1 0 0 2h2.086l-6.793 6.793a1 1 0 1 0 1.414 1.414L15 10.414V13a1 1 0 1 0 2 0V8a1 1 0 0 0-1-1z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                          <span className="d-only">Ouvrir dans le livre</span>
-                          <span className="m-only">Livre</span>
-                        </button>
-                      </>
-                    )}
-
-                    <ExternalCheckLinks r={r} />
-                  </footer>
+                <article key={g.key} className="card pad" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  {renderHadith(r)}
                 </article>
               );
             })}
@@ -972,9 +1278,6 @@ export default function TakhrijApp() {
       {tab === 'lib' && !currentBook && (
         <main className="pg" style={{ maxWidth: '1200px', margin: '0 auto', padding: '48px 24px 96px', display: 'flex', flexDirection: 'column', gap: '32px' }}>
           <header style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '720px' }}>
-            <p className="d-only" style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
-              Bibliothèque vérifiée
-            </p>
             <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', lineHeight: 1.15, fontWeight: 500, letterSpacing: '-0.02em' }}>
               <span className="d-only">Les recueils de référence, indexés et annotés.</span>
               <span className="m-only">Recueils</span>
@@ -1084,7 +1387,7 @@ export default function TakhrijApp() {
                     value={libQuery}
                     onChange={(e) => setLibQuery(e.target.value)}
                     onFocus={scrollSearchIntoView}
-                    placeholder="Filtrer dans ce chapitre (mot-clé ou numéro)…"
+                    placeholder="Filtrer les hadiths chargés (mot-clé ou numéro)…"
                     style={{ height: '44px', padding: '0 14px 0 42px', fontSize: '15px' }}
                   />
                 </div>
@@ -1110,18 +1413,29 @@ export default function TakhrijApp() {
                 </div>
               </div>
 
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+              <p role="status" style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
                 {libLoading
                   ? 'Chargement du chapitre…'
-                  : `${filteredLibItems.length} hadith${filteredLibItems.length > 1 ? 's' : ''} affiché${filteredLibItems.length > 1 ? 's' : ''}`}
+                  : libFiltering
+                    ? `${filteredLibItems.length} ${plural(filteredLibItems.length, 'correspondance', 'correspondances')} parmi les ${libItems.length} hadiths chargés (sur ${libTotal})`
+                    : libItems.length === 0
+                      ? 'Aucun hadith dans ce chapitre.'
+                      : `Hadiths ${libOffset + 1} à ${libOffset + libItems.length} sur ${libTotal} dans ce chapitre`}
               </p>
+
+              {!libLoading && libOffset > 0 && (
+                <button className="btn loadmore" disabled={libMore !== null} onClick={() => loadMoreLib('prev')}>
+                  {libMore === 'prev' ? 'Chargement…' : `Charger les ${Math.min(LIB_PAGE, libOffset)} hadiths précédents`}
+                </button>
+              )}
 
               {!libLoading &&
                 filteredLibItems.map((h) => {
-                  const gInfo = GRADE_INFO[h.gradeCategory];
                   return (
                     <article
                       key={h.hadithNumber}
+                      data-hnum={h.hadithNumber}
+                      tabIndex={hlNum === h.hadithNumber ? -1 : undefined}
                       className={`card pad ${hlNum === h.hadithNumber ? 'hl' : ''}`}
                       style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}
                     >
@@ -1136,24 +1450,10 @@ export default function TakhrijApp() {
                             </span>
                           )}
                         </div>
-                        <span className="tipwrap">
-                          <button className={`g g-${h.gradeCategory}`}>
-                            {gInfo.label} <span className="d-only" style={{ fontWeight: 500, opacity: 0.85 }}>— {h.judgeName}</span>
-                          </button>
-                          <span className="tip" role="tooltip">
-                            <strong>
-                              {gInfo.label} — {gInfo.fr}.
-                            </strong>{' '}
-                            {gInfo.tip}
-                          </span>
-                        </span>
+                        <Verdict r={h} compact />
                       </header>
 
-                      {h.arabicText && (
-                        <p className="ar arbig" lang="ar" dir="rtl" style={{ margin: 0, fontSize: '26px', lineHeight: 2, textAlign: 'right' }}>
-                          {h.arabicText}
-                        </p>
-                      )}
+                      <ArabicText r={h} size={26} lineHeight={2} />
 
                       <p className="serif frtxt" style={{ margin: 0, fontSize: '17px', lineHeight: 1.7, borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
                         {h.frenchText || h.englishText}
@@ -1171,6 +1471,14 @@ export default function TakhrijApp() {
                     </article>
                   );
                 })}
+
+              {!libLoading && libOffset + libItems.length < libTotal && (
+                <button className="btn loadmore" disabled={libMore !== null} onClick={() => loadMoreLib('next')}>
+                  {libMore === 'next'
+                    ? 'Chargement…'
+                    : `Charger la suite · ${libTotal - libOffset - libItems.length} ${plural(libTotal - libOffset - libItems.length, 'hadith restant', 'hadiths restants')}`}
+                </button>
+              )}
             </section>
           </div>
         </main>
@@ -1180,9 +1488,6 @@ export default function TakhrijApp() {
         <main className="pg" style={{ maxWidth: '920px', margin: '0 auto', padding: '48px 24px 96px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '16px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <p className="d-only" style={{ margin: 0, fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
-                Historique
-              </p>
               <h1 className="serif h1" style={{ margin: 0, fontSize: '40px', fontWeight: 500, letterSpacing: '-0.02em' }}>
                 <span className="d-only">Vos dernières vérifications</span>
                 <span className="m-only">Historique</span>
@@ -1202,7 +1507,7 @@ export default function TakhrijApp() {
               {history.map((h) => {
                 const miss = h.total - h.found - h.fake;
                 let stCls = 'st-ok';
-                let stLabel = `${h.found}/${h.total} source${h.total > 1 ? 's' : ''} confirmée${h.total > 1 ? 's' : ''}`;
+                let stLabel = `${h.found}/${h.total} ${plural(h.total, 'référence confirmée', 'références confirmées')}`;
                 if (!h.total) {
                   stCls = 'st-none';
                   stLabel = 'Aucune référence détectée';
@@ -1211,7 +1516,10 @@ export default function TakhrijApp() {
                   stLabel = 'Hadith inventé (Mawdu‘) détecté';
                 } else if (miss > 0) {
                   stCls = 'st-warn';
-                  stLabel = `${miss} source${miss > 1 ? 's' : ''} introuvable${miss > 1 ? 's' : ''}`;
+                  stLabel = `${miss} ${plural(miss, 'référence introuvable', 'références introuvables')}`;
+                } else if (h.ambiguous) {
+                  stCls = 'st-none';
+                  stLabel = `${h.ambiguous} ${plural(h.ambiguous, 'référence ambiguë', 'références ambiguës')} selon l’édition`;
                 }
 
                 return (
@@ -1275,9 +1583,7 @@ export default function TakhrijApp() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                <span style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--gold)' }}>
-                  Comparer les éditions
-                </span>
+                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Comparer les éditions</span>
                 <span className="serif cmptitle" style={{ fontSize: '24px', fontWeight: 600 }}>
                   {cmpItem.bookTitle} · n° {cmpItem.hadithNumber}
                 </span>
@@ -1340,7 +1646,7 @@ export default function TakhrijApp() {
       {toastMsg && (
         <div
           className="toast"
-          role="status"
+          role={toastMsg.kind === 'error' ? 'alert' : 'status'}
           style={{
             position: 'fixed',
             left: '50%',
@@ -1360,10 +1666,8 @@ export default function TakhrijApp() {
             boxShadow: '0 12px 32px -12px rgba(0,0,0,.4)',
           }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M18.953 3.992a2.05 2.05 0 0 1 1.496.447c.428.342.705.834.764 1.36a1.9 1.9 0 0 1-.451 1.45l-.5.585-8.991 10.519-.5.585c-.251.292-.614.474-1.003.511a1.5 1.5 0 0 1-.745-.118 1.4 1.4 0 0 1-.484-.27l-.258-.222-4.637-4.002-.258-.223a1.79 1.79 0 0 1-.639-1.362c0-.53.236-1.063.639-1.466s.936-.638 1.466-.637c.53-.001 1.015.234 1.362.637l.223.258 3.077 3.566 7.664-10.244.46-.615a1.9 1.9 0 0 1 1.315-.759" />
-          </svg>
-          {toastMsg}
+          <GradeIcon cat={toastMsg.kind === 'error' ? 'daif' : 'sahih'} size={16} />
+          {toastMsg.text}
         </div>
       )}
     </div>
